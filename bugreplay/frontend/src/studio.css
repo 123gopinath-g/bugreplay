@@ -1,0 +1,134 @@
+:root{--font-sans:'Plus Jakarta Sans Variable',sans-serif;--radius-sm:6px;--radius-md:8px;--radius-lg:12px;--sidebar-w:228px}
+[data-theme=dark]{--bg-canvas:#080c13;--bg-surface:#0e1520;--bg-elevated:#141f2d;--bg-input:#0a101a;--bg-subtle:#192434;--border:#202e40;--accent:#52d7f9;--accent-strong:#91e9ff;--accent-soft:#19caff16;--text-secondary:#a9b9cd;--text-muted:#8799b4;--accent-text:#04161b;--red:#ff808b;--amber:#ffba60;--green:#41dbac;--blue:#52d7f9}
+[data-theme=light]{--accent:#006999;--accent-strong:#075e83;--accent-soft:#e2f6ff;--accent-text:white;--red:#bd2942;--amber:#975300;--green:#007a55;--blue:#006999}
+.brand-mark,.avatar{background:var(--accent-soft);color:var(--accent);border:1px solid #49bbec4a;border-radius:8px}
+.sidebar{padding:22px 13px;overflow:auto}
+.sidebar select{min-width:0}
+.nav-item{font-size:13px;padding:12px 10px}
+.nav-item.active{border-color:#42c7fb38;box-shadow:inset 2px 0 var(--accent)}
+.topbar,.sidebar{background:var(--bg-surface)}
+.env{color:var(--green);border-color:#3fd6a331;background:#3fd6a310}
+.env:before{content:'';display:block;width:6px;height:6px;background:currentColor;border-radius:50%}
+.page-content{padding:26px 30px 64px}
+.main-area{background-image:radial-gradient(#7492b412 .8px,transparent .8px);background-size:15px 15px}
+.consoleUI{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);font-size:13px}
+.consoleUI button:not(.btn){appearance:none;color:inherit;border:none;background:none;padding:0;cursor:pointer;font:inherit;text-align:left}
+.consoleUI button:focus-visible,.consoleUI select:focus-visible{outline:2px solid var(--accent)}
+.consoleUI h1,.consoleUI h2{margin:0;letter-spacing:-.02em;line-height:1.25}
+.consoleUI h1{font-size:27px;font-weight:700}
+.consoleUI h2{font-size:15px;display:flex;gap:9px;align-items:center;font-weight:650}
+.consoleUI h2 svg,.metric svg{width:17px;height:17px;color:var(--accent)}
+.consoleUI .bar{display:flex;justify-content:space-between;align-items:center}
+.consoleUI .metrics,.graphs{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.consoleUI .panel,.consoleUI .metrics .metric{background:var(--bg-surface);border:1px solid var(--border);border-radius:11px;padding:18px 20px;min-width:0}
+.consoleUI .metrics .metric:hover,.record:hover{background:var(--bg-elevated)}
+.consoleUI .metrics .metric{position:relative;overflow:hidden;background-image:linear-gradient(115deg,transparent 45%,color-mix(in srgb,var(--tone) 5%,transparent))}
+.metric span{display:flex;align-items:center;gap:9px;color:var(--text-secondary);font-size:13px;font-weight:550}
+.metric b{display:block;font-size:31px;line-height:1.2;letter-spacing:-1px;font-weight:650;margin-top:9px}
+.metric svg{color:var(--tone)}
+.metric:after{content:"";position:absolute;right:16px;bottom:19px;width:32px;height:12px;transform:skewX(-27deg);background:repeating-linear-gradient(to right,var(--tone) 0 3px,transparent 3px 7px);opacity:.52}
+.blue,.low{--tone:var(--blue)}.green{--tone:var(--green)}.red,.high{--tone:var(--red)}.amber,.medium{--tone:var(--amber)}
+.graphs{grid-template-columns:minmax(0,2.2fr) minmax(230px,1fr)}
+.consoleUI select,.inputs label{font:inherit;font-size:12px;color:var(--text-secondary);background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:7px 9px;min-width:0}
+.plot{height:120px;position:relative;margin:24px 18px 27px 28px;color:var(--accent)}
+.plot svg,.guide{position:absolute;width:100%;height:100%;left:0;top:0;overflow:visible}
+.guide{border-top:1px dashed var(--border);height:0}
+.guide span,.axis,.time,.labels,.consoleUI code,.consoleUI small{font:12px var(--font-mono);color:var(--text-muted)}
+.guide span,.axis{position:absolute;font-size:11px;white-space:nowrap}
+.guide span{right:calc(100% + 12px);transform:translateY(-50%)}
+.axis{top:calc(100% + 12px);transform:translateX(-50%)}
+.consoleUI .plot button.point{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;display:grid;place-items:center}
+.point:before{content:"";width:8px;height:8px;border:2px solid currentColor;background:var(--bg-surface);border-radius:50%;box-sizing:border-box}
+.point.focus,.point:last-of-type{z-index:1}
+.point.focus:before,.point:last-of-type:before{background:currentColor;box-shadow:0 0 0 5px var(--accent-soft)}
+.point em{position:absolute;bottom:18px;font:12px var(--font-mono);color:var(--text-primary);background:var(--bg-elevated);padding:6px 10px;border-radius:5px;white-space:nowrap;box-shadow:var(--shadow-sm)}
+.split h2{min-height:31px}
+.spectrum{display:flex;background:var(--border);height:10px;border-radius:3px;overflow:hidden;margin:20px 0 17px}
+.spectrum i{background:var(--tone)}
+.spectrum i+i{box-shadow:inset 2px 0 var(--bg-surface)}
+.split .level{width:100%;height:37px}
+.split .level:hover span{color:var(--tone)}
+.level,.level span{display:flex;align-items:center;gap:8px;text-transform:capitalize}
+.level i{width:7px;height:7px;display:inline-block;border-radius:2px;background:var(--tone)}
+.level span{color:var(--text-secondary)}
+.level b{font:14px var(--font-mono)}
+.consoleUI .issues{padding:0;overflow:hidden}
+.tools{padding:18px 20px 6px;gap:12px;flex-wrap:wrap}
+.tools small{padding:3px 6px;background:var(--bg-subtle);border-radius:4px;color:var(--text-secondary)}
+.inputs,.inputs label{display:flex;gap:10px;align-items:center}
+.inputs input{width:160px;font:inherit;background:transparent;border:none;color:var(--text-primary);outline:none;min-width:0}
+.inputs label:focus-within{border-color:var(--accent)}
+.logTabs{display:flex;gap:22px;padding:0 20px;overflow:auto}
+.consoleUI .logTabs button{padding:10px 0 13px;white-space:nowrap;font-size:12px;font-weight:600;color:var(--text-secondary);border-bottom:2px solid transparent}
+.consoleUI .logTabs [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.issues .cols{display:grid;grid-template-columns:minmax(0,1fr) 15% 17% 12%;align-items:center;width:100%;padding:14px 47px 14px 18px;gap:5px}
+.issues .labels{background:var(--bg-input);letter-spacing:1px;font-size:10.5px;text-transform:uppercase;padding-block:10px;border-top:1px solid var(--border)}
+.labels span:first-child{padding-left:24px}
+.record{position:relative;border-top:1px solid var(--border)}
+.issueInfo{display:flex;align-items:center;gap:8px;min-width:0}
+.issueInfo>span{min-width:0}
+.issueInfo strong,.issueInfo code{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.issueInfo strong{font-weight:600;font-size:13px;margin-bottom:5px}
+.issueInfo u{opacity:.6;text-decoration:none}
+.issueInfo svg{flex:none;color:var(--text-muted)}
+.inspected .issueInfo svg{transform:rotate(90deg);color:var(--accent)}
+.dataRow .level{font-size:12px;color:var(--tone)}
+.state{color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,transparent);width:max-content;border-radius:5px;text-transform:capitalize;font-size:11px;font-weight:600;padding:4px 8px}
+.consoleUI button.pin{position:absolute;top:16px;right:9px;width:34px;height:34px;display:grid;place-items:center;color:var(--text-muted)}
+.consoleUI button.pin[aria-pressed=true],.consoleUI button.pin:hover{color:var(--accent)}
+.inspect,.empty{padding:18px 22px;background:var(--bg-input);overflow-wrap:anywhere}
+.inspect code{color:var(--red);font-size:13px}
+.inspect p{color:var(--text-secondary);margin:10px 0}
+.inspect>div{display:flex;flex-wrap:wrap;gap:8px}
+.veil{display:none}
+progress{accent-color:var(--accent)}
+@media(max-width:1050px){.page-content{padding:20px 18px 48px}.consoleUI .metrics,.graphs{gap:10px}.consoleUI .metrics .metric{padding:14px}.metric span{font-size:12px}.time{font-size:11px}}
+@media(max-width:860px){
+.veil{display:block;position:fixed;inset:0;background:#0008;z-index:38;border:none}
+.topbar{padding-inline:14px}.topbar-left,.topbar-right{gap:6px}
+.topbar-left .badge{display:none}
+.topbar-right{flex-shrink:0}
+.page-heading,.toolbar,.toolbar-group{flex-wrap:wrap}
+.card,.grid-2>*,.page-content>div{min-width:0;overflow-wrap:anywhere}
+.auth-panel{padding:20px}
+}
+@media(max-width:720px){
+.consoleUI{gap:13px}
+.consoleUI h1{font-size:22px}
+.consoleUI .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.metric b{font-size:25px;margin-top:6px}
+.graphs{grid-template-columns:100%}
+.consoleUI .split{display:none}
+.consoleUI .trend{padding:13px 15px}
+.plot{height:92px;margin:23px 18px 26px 21px}
+.axis:nth-last-child(even){display:none}
+.consoleUI .tools{padding:15px 14px 3px}
+.inputs{width:100%;gap:6px}.inputs label,.inputs input{flex:1;min-width:0;width:100%}
+.logTabs{gap:17px;padding-inline:14px}
+.consoleUI .logTabs button{font-size:11px}
+.issues .labels{display:none}
+.issues .dataRow{grid-template-columns:auto auto minmax(0,1fr);padding:13px 12px;gap:9px}
+.issueInfo{grid-column:1/-1;padding-right:25px}
+.dataRow .level{margin-left:23px;font-size:11px}
+.dataRow .time{text-align:right}
+.topbar .capture{font-size:12px;padding:7px 9px}
+.topbar-left svg:not(.mobile-menu-btn svg){display:none}
+.consoleUI button.pin{top:6px;right:3px}
+.inspect{padding:13px}
+}
+@media(max-width:395px){.page-content{padding-inline:12px}.consoleUI .metrics .metric{padding:11px 12px}.topbar-right .btn-icon{display:none}.topbar{gap:6px}.logTabs{gap:12px}}
+@media(min-width:861px){.btn.mobile-menu-btn{display:none}.brand-sub{font-size:9px;letter-spacing:.3px}}
+.detail-grid>*{min-width:0}
+.detail-grid{scroll-margin-top:90px}
+.tabs{overflow-x:auto}
+.tabs button{flex:none}
+.replay-controls{flex-wrap:wrap}
+@media(max-width:540px){
+.detail-grid .card-pad{padding:13px}
+.detail-grid .card-pad>div{flex-wrap:wrap;gap:8px}
+.replay-controls .scrubber{order:5;flex:1 0 100%;min-width:0}
+}
+@media(max-width:540px){.replay-viewport{height:375px}.replay-url{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.consoleUI .issues button.cols.dataRow{padding:14px 47px 14px 18px}
+@media(max-width:720px){.consoleUI .issues button.cols.dataRow{padding:12px 14px}.consoleUI button.pin{top:13px;right:5px}.issueInfo{padding-right:28px}}
+@media(max-width:395px){.topbar-right .btn-icon{display:inline-flex}.topbar-left>div>span:first-of-type{max-width:36vw}}

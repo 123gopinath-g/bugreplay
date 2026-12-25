@@ -1,0 +1,7 @@
+{
+  "appId": "com.gfornex.bugreplay",
+  "appName": "BugReplay",
+  "webDir": "dist",
+  "backgroundColor": "#090911",
+  "android": {"adjustMarginsForEdgeToEdge":"auto"}
+}

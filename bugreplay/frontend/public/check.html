@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BugReplay · Checkout test</title>
+<style>body{background:radial-gradient(ellipse at 70% 0%,#302769,transparent 55%),#090911;color:#f4f2ff;font:16px/1.6 system-ui;min-height:100vh;margin:0;display:grid;place-items:center}main{width:min(85vw,420px)}small{color:#afa6ff;letter-spacing:2px}button{font:inherit;font-weight:600;background:#6253ed;color:white;border:none;border-radius:14px;padding:14px;width:100%;margin:24px 0;cursor:pointer}button:disabled{opacity:.45}label{display:block}input{accent-color:#756bff}p{color:#c2bedc}</style>
+<main><small>BUGREPLAY / CHECKOUT TEST</small><h1>Test your first report</h1>
+<p>Buy Now deliberately triggers a checkout error. Each click uses one report. No order or payment is created.</p>
+<label><input type="checkbox" id="consent"> Allow error monitoring and layout capture</label>
+<button disabled id="buy">Buy Now</button><div role="status" id="result">Return to Overview to inspect the report.</div></main>
+<script src="/sdk/bugreplay.js"></script><script>
+const key=decodeURIComponent(location.hash.slice(1));
+history.replaceState(null,'',location.pathname);
+const consent=document.querySelector('#consent'),buy=document.querySelector('#buy'),result=document.querySelector('#result');
+if(!key){consent.disabled=true;result.textContent='Open this page from SDK & Extension.'}
+else BugReplay.init({apiKey:key,endpoint:'/api/bugs/ingest',consentGranted:false});
+consent.onchange=()=>{BugReplay.setConsent(consent.checked);buy.disabled=!consent.checked};
+function checkout(){
+  result.textContent='Test error triggered. Check Overview for the new report.';
+  const product=null;
+  return product.price;
+}
+buy.onclick=checkout;
+</script></html>

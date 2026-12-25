@@ -1,0 +1,20 @@
+{
+  "name": "bugreplay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BugReplay by GFORNEX TECHNOLOGIES — AI-assisted bug reproduction and debugging platform",
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix frontend && npm install --prefix playwright",
+    "dev": "node scripts/dev.js",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "start:backend": "npm start --prefix backend",
+    "build": "npm run build --prefix frontend",
+    "seed": "npm run seed --prefix backend",
+    "test:backend": "npm test --prefix backend",
+    "test:playwright": "npm test --prefix playwright"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

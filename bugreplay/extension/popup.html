@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <strong>BugReplay</strong>
+    <span>GFORNEX MV3</span>
+  </div>
+  <label>Bug title</label>
+  <input id="title" placeholder="Checkout button not responding" />
+  <label>Project API Key</label>
+  <input id="apiKey" class="mono" />
+  <label class="row">
+    <input id="consent" type="checkbox" />
+    <span>User consented to masked capture</span>
+  </label>
+  <button id="captureBtn">Capture &amp; Send to Dashboard</button>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "BugReplay — GFORNEX Bug Capture",
+  "version": "1.0.0",
+  "description": "Capture privacy-masked interactions, console errors, and network failures directly into your BugReplay dashboard.",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "host_permissions": ["http://localhost:4000/*", "http://127.0.0.1:4000/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "BugReplay Capture"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

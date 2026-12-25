@@ -1,0 +1,53 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "BugReplay: Install All Dependencies",
+      "type": "shell",
+      "command": "npm run install:all",
+      "problemMatcher": []
+    },
+    {
+      "label": "BugReplay: Start Full Stack (Dev)",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "BugReplay: Start Backend Only",
+      "type": "shell",
+      "command": "npm run dev:backend",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "BugReplay: Start Frontend Only",
+      "type": "shell",
+      "command": "npm run dev:frontend",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "BugReplay: Run Backend Tests",
+      "type": "shell",
+      "command": "npm run test:backend",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "BugReplay: Build Production Frontend",
+      "type": "shell",
+      "command": "npm run build",
+      "problemMatcher": []
+    },
+    {
+      "label": "BugReplay: Run Playwright Tests",
+      "type": "shell",
+      "command": "npm run test:playwright",
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

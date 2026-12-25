@@ -1,0 +1,135 @@
+[data-theme=dark]{
+ --bg-canvas:#090910;--bg-surface:#12121d;--bg-elevated:#1c1c2b;--bg-subtle:#232338;--bg-input:#0c0c15;
+ --accent:#aba4ff;--accent-strong:#c3bdff;--accent-soft:#8874ff25;--accent-text:#08081b;--blue:#90abff;--amber:#f5bd7b;--red:#ffa2ba;--green:#7fdfce;
+ --text-primary:#fcfbff;--text-secondary:#c1c1d4;--text-muted:#9999b5;--border:#ffffff13;--border-strong:#ffffff26
+}
+:root{--radius-sm:12px;--radius-md:16px;--radius-lg:22px}
+button{touch-action:manipulation}
+button:active:not(:disabled){transform:scale(.98)}
+[data-theme=dark] .main-area{background:radial-gradient(ellipse 55% 490px at 83% 0,#31357c55,transparent),var(--bg-canvas)}
+.sidebar{background:var(--bg-canvas)}
+.topbar{background:color-mix(in srgb,var(--bg-canvas) 76%,transparent);backdrop-filter:blur(24px)}
+.brand-mark,.avatar,.nav-item.active{background:linear-gradient(112deg,#4656db,#8961dc);color:#fff;border:none}
+.brand-mark{border-radius:12px}
+.nav-item.active .nav-badge{color:white;background:#17113866}
+.btn,.select,.input{border-radius:13px}
+.btn-primary,.btn-primary:hover:not(:disabled){background:linear-gradient(105deg,#3b5aff,#6862ee 68%,#725cf1);color:white;border:0}
+.btn-primary:hover{filter:brightness(1.12)}
+.consoleUI .panel,.consoleUI .metrics .metric,.membership,.touchPanel{border-radius:22px;background:var(--bg-surface);border:1px solid var(--border)}
+.consoleUI .metrics .metric{padding:21px 22px;min-width:0;position:relative}
+.consoleUI .metrics .metric:first-child{background:radial-gradient(ellipse at 90% 6%,#aec7ff 0%,#5473fb 24%,transparent 73%),linear-gradient(120deg,#101339,#3a33a3);color:white}
+.metric:first-child span,.metric:first-child svg{color:white}
+.metric:after{display:none}
+.metric b{font-size:38px;font-weight:600}
+.miniTrend{position:absolute;right:8%;bottom:19%;width:45%;color:white;filter:drop-shadow(0 0 5px #eac6ff)}
+.consoleUI .trend{background:radial-gradient(ellipse 80% 98% at 50% 109%,#8541f444,transparent),var(--bg-surface)}
+.consoleUI h2,.membership h2,.touchPanel h2{font-size:17px;letter-spacing:-.45px;font-weight:600;margin:0}
+.consoleUI select,.inputs label{border-radius:20px}
+.consoleUI .bars{height:120px;margin:34px 0 27px;display:flex;gap:0}
+.consoleUI .bars .column{position:relative;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;flex:1;min-width:0;isolation:isolate}
+.column i{width:58%;max-width:46px;background:linear-gradient(#dac2ff,#9771ed 44%,#6042b933);min-height:2px;position:relative;border-radius:7px 7px 2px 2px;box-shadow:inset 0 1px 0 #fff5}
+.column:last-child i,.column.focus i{background:linear-gradient(#ffe1ec,#ee94cc 40%,#aa5bb33d)}
+.column.focus{z-index:3}
+.column b{position:absolute;bottom:calc(100% + 5px);font:500 12px var(--font-sans);left:50%;transform:translateX(-50%)}
+.column small{position:absolute;top:calc(100% + 9px);font:11px var(--font-sans);white-space:nowrap}
+.column em{position:absolute;bottom:90%;padding:6px 9px;border-radius:10px;white-space:nowrap;background:var(--bg-elevated);font:12px var(--font-sans);box-shadow:var(--shadow-md)}
+.days30{padding-inline:15px}
+.spectrum,.level i,.state{border-radius:30px}
+.spectrum{height:13px}
+.mobileBar{display:none}
+.inputs input{font-size:13px}
+.consoleUI .logTabs button{border:0;border-radius:30px;background:var(--bg-elevated);padding:8px 16px}
+.consoleUI .logTabs button[aria-pressed=true]{background:var(--text-primary);color:var(--bg-canvas)}
+.logTabs{gap:8px;padding-block:11px 15px}
+.between,.touchRow,.benefits div,.tiers{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.optionsGrid{display:grid;grid-template-columns:1.25fr 1fr;align-items:start;gap:18px;margin-bottom:26px}
+.membership,.touchPanel{padding:23px}
+.membership{background:radial-gradient(ellipse at 92% -5%,#749afa80,transparent 47%),var(--bg-surface)}
+.membership button:not(.btn),.touchPanel button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.membership p,.touchRow small{font-size:12px;color:var(--text-secondary);margin:5px 0}
+.usage{margin:18px 0 6px}.usage b{font-size:32px}
+.membership progress{height:8px;width:100%}
+.tiers{margin:17px 0 10px;padding:4px;gap:0;background:var(--bg-input);border-radius:30px}
+.membership .tiers button{font-size:12px;flex:1;padding:10px 4px;border-radius:30px}
+.membership .tiers [aria-pressed=true]{background:linear-gradient(110deg,#5a50cc,#4975eb);color:white}
+.benefits div{padding:11px 0;font-size:13px;border-bottom:1px solid var(--border)}
+.benefits svg{width:16px;color:var(--accent)}
+.planBtn{width:100%;margin:16px 0 5px;min-height:43px}
+.planBtn:disabled{opacity:.86}
+.touchPanel .testTap{background:var(--accent-soft);padding:8px 16px;border-radius:26px;color:var(--accent);font-size:13px}
+.touchPanel .touchRow{width:100%;margin-top:14px;padding:13px 0;border-top:1px solid var(--border);font-size:14px}
+.touchRow i,.touchRow small{margin-left:auto}
+.touchRow i{width:44px;height:26px;border-radius:25px;background:#55566a;padding:3px}
+.touchRow i:after{content:'';display:block;background:white;width:20px;height:20px;border-radius:50%}
+.touchRow[aria-checked=true] i{background:#5b65ff}
+.touchRow[aria-checked=true] i:after{transform:translateX(18px)}
+.auth-hero{justify-content:space-between;position:relative;overflow:hidden;padding:8%;color:white;background:radial-gradient(ellipse 68% 49% at 83% 5%,#c2d7ff,transparent 69%),radial-gradient(ellipse 110% 70% at 26% 10%,#6988ff,#2845b9 48%,transparent 93%),#0c0b15}
+.wordmark{display:flex;gap:9px;align-items:center;font-size:21px;font-weight:700}
+.intro h1{font-size:clamp(32px,4.5vw,72px);line-height:1.1;letter-spacing:-.055em;margin:18px 0}
+.intro em{font-style:normal;color:#92b1ff}
+.intro p{color:#cecedd;max-width:360px;font-size:16px}
+.glints{font-size:30px;letter-spacing:-.15em}
+.auth-panel{padding:24px}
+.auth-card{border-radius:24px;box-shadow:none}
+.auth-card .btn-primary{min-height:46px}
+@media(max-width:860px){
+.auth-page:has(.auth-hero){display:block;background:var(--bg-canvas)}
+.auth-hero{display:flex;min-height:270px;padding:30px 24px 16px;gap:42px;background-color:var(--bg-canvas)}
+.glints{display:none}.intro p{font-size:14px;margin:0}.intro h1{font-size:35px;margin:10px 0}
+.auth-panel{padding:10px 20px 30px}.auth-card{padding:20px}
+.auth-hero+.auth-panel .auth-card>.brand{display:none}
+.auth-hero+.auth-panel .auth-card{background:transparent;padding:12px 4px;border:none}
+[data-theme=light] .auth-hero{background-color:#0c0b15}
+.optionsGrid{grid-template-columns:100%}
+.mobileBar{position:fixed;inset:auto 0 0;z-index:32;background:color-mix(in srgb,var(--bg-surface) 88%,transparent);border-top:1px solid var(--border);backdrop-filter:blur(22px);display:flex;padding:6px 5px calc(7px + env(safe-area-inset-bottom))}
+.mobileBar button{background:none;border:0;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:10px;font-weight:600;flex:1;min-height:51px}
+.mobileBar [aria-current]{color:var(--accent)}
+.mobileBar button svg{height:29px;width:43px;padding:5px;border-radius:19px}
+.mobileBar [aria-current] svg{background:#7458ee;color:white}
+.page-content{padding:18px 16px calc(105px + env(safe-area-inset-bottom))}
+.topbar{height:58px;padding-inline:12px;border:0}
+.topbar .capture{border-radius:24px}
+.membership,.touchPanel{padding:18px}
+.touchPanel{grid-row:1}
+}
+@media(max-width:720px){
+.consoleUI{gap:16px}
+.consoleTitle h1{font-size:25px}
+.consoleUI .consoleTitle .btn{font-size:12px;padding:7px 12px;border-radius:26px}
+.consoleUI .metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-radius:23px;overflow:hidden;background:var(--bg-surface);border:1px solid var(--border)}
+.consoleUI .metrics button.metric{border-radius:0;border:0;padding:14px 4px 15px 15px}
+.consoleUI .metrics .metric:first-child{grid-column:1/-1;padding:18px 20px 14px;background:radial-gradient(ellipse 65% 145% at 96% -13%,#dedfff,#8592ff 28%,#4545d1 60%,transparent 95%),linear-gradient(30deg,#0a0b22,#222168)}
+.metric:first-child b{font-size:47px;letter-spacing:-2px;margin-top:4px}
+.metric:first-child span{font-size:13px}
+.metric:not(:first-child) svg{display:none}.metric:not(:first-child) span{font-size:11px}
+.metric:not(:first-child) b{color:var(--tone);font-size:22px;margin-top:5px}
+.miniTrend{width:43%;right:6%;bottom:18%}
+.consoleUI .bars{height:91px;margin:31px 0 25px}
+.consoleUI .trend{padding:16px}
+.column small{font-size:10px}.column i{border-radius:5px 5px 1px 1px}
+.consoleUI .days30 .column:nth-child(6) small,.consoleUI .days30 .column:nth-child(16) small,.consoleUI .days30 .column:nth-child(26) small{display:none}
+.consoleUI .logTabs button{font-size:11px;padding:8px 10px}
+.logTabs{gap:5px;padding-top:8px;padding-bottom:12px}
+.consoleUI .tools{padding:16px 15px 4px}
+.consoleUI .issues button.cols.dataRow{padding-block:15px}
+.consoleUI select{font-size:12px;padding:7px}
+.issues h2 svg{display:none}
+}
+@media(max-width:365px){.page-content{padding-inline:10px}.column small{font-size:9px}.consoleUI .logTabs button{padding-inline:7px}.membership .tiers button{font-size:11px}}
+.metric .miniTrend{height:auto;width:43%;color:white;overflow:visible}
+.metric .miniTrend polyline{stroke-width:1.65}
+@media(max-width:720px){.metric .miniTrend{right:7%;bottom:24%}.consoleUI .metrics .metric:first-child{padding-block:15px 10px}.consoleUI .bars{height:85px}.consoleUI .logTabs button{min-height:34px}}
+.sourceProof{border-top:1px solid var(--border);margin-top:16px;padding-top:14px}
+.sourceProof h3{font-size:14px;margin:0 0 12px}
+.sourceProof>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px}
+.sourceProof span,.sourceProof p{color:var(--text-muted);font-size:12px}
+.sourceProof code{display:block;font-size:14px;color:var(--accent);margin-top:6px;overflow-wrap:anywhere}
+.sourceProof p{margin:12px 0 0}
+.syncBadge{margin-left:auto;margin-right:8px;font-size:12px;color:var(--text-secondary)}
+.groupBar{font-size:13px;gap:8px;flex-wrap:wrap;margin-top:12px}
+.groupBar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.groupBar input{accent-color:#7867ec;width:16px;height:16px}
+.repeatCount{color:var(--info)}
+.consoleUI .inspect .occurrences{display:flex;gap:6px;flex-wrap:wrap;max-height:140px;overflow:auto;margin:0 0 12px}
+@media(max-width:480px){.syncBadge{font-size:10px;margin-right:0}.groupBar{font-size:12px}}

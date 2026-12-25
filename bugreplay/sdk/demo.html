@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BugReplay SDK Demo Page</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f1f5f9; max-width: 560px; margin: 48px auto; padding: 24px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; }
+    input { width: 100%; padding: 10px; margin: 6px 0 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; box-sizing: border-box; }
+    button { background: #e11d48; color: #fff; border: none; border-radius: 8px; padding: 11px 16px; font-weight: 600; cursor: pointer; margin-right: 8px; }
+    button.alt { background: #0d9488; }
+    pre { background: #020617; padding: 12px; border-radius: 8px; font-size: 12px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Standalone SDK Demo Checkout</h2>
+    <p style="color:#94a3b8;font-size:14px;">Open with VS Code Live Server while the BugReplay backend runs on port 4000.</p>
+    <label>Email</label>
+    <input id="email" value="alice@gfornex.dev" />
+    <label>Card Number (auto-masked)</label>
+    <input id="card" name="cardNumber" value="4242 4242 4242 4242" />
+    <label>Password (auto-redacted)</label>
+    <input id="pwd" type="password" value="secret123" />
+    <button id="fail-btn">Trigger 500 Checkout Failure</button>
+    <button id="ok-btn" class="alt">Verify Fixed (200 OK)</button>
+    <pre id="out">Waiting for action...</pre>
+  </div>
+
+  <script src="./bugreplay.js"></script>
+  <script>
+    BugReplay.init({
+      consentGranted: window.confirm("Allow diagnostic clicks and error categories for this demo?"),
+      endpoint: 'http://localhost:4000/api/bugs/ingest',
+      apiKey: 'br_live_gfornex_9f3a72c81b04e6d2',
+      requireConsent: true,
+      maskPasswords: true,
+      maskCards: true,
+    });
+
+    const out = document.getElementById('out');
+    document.getElementById('fail-btn').onclick = async () => {
+      out.textContent = 'Calling POST http://localhost:4000/api/demo/checkout ...';
+      const r = await fetch('http://localhost:4000/api/demo/checkout', { method: 'POST' });
+      out.textContent = `Status ${r.status}: ${await r.text()}\n(Check the dashboard after granting consent.)`;
+    };
+    document.getElementById('ok-btn').onclick = async () => {
+      const r = await fetch('http://localhost:4000/api/demo/checkout?fixed=true', { method: 'POST' });
+      out.textContent = `Status ${r.status}: ${await r.text()}`;
+    };
+  </script>
+</body>
+</html>

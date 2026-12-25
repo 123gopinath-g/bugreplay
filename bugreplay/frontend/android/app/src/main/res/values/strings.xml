@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BugReplay</string>
+    <string name="title_activity_main">BugReplay</string>
+    <string name="package_name">com.gfornex.bugreplay</string>
+    <string name="custom_url_scheme">com.gfornex.bugreplay</string>
+</resources>

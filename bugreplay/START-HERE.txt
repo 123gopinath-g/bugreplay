@@ -1,0 +1,17 @@
+BUGREPLAY V5 | Windows
+1. Stop earlier BugReplay servers with Ctrl+C. Keep your old folders.
+2. Extract the whole ZIP into a new folder. Double-click Start-V5.cmd inside bugreplay.
+3. The first launch lists databases. Choose the number beside the Gfornex Technologies
+   copy you want. Press Enter for #1. You can also paste the old project folder path.
+   NEW creates a separate demo. Existing V5 data is never replaced.
+4. Keep the single window open. The first run needs Node.js and internet for npm.
+   Your browser should open http://127.0.0.1:4000 automatically. Use your original login.
+   If you chose NEW, register an account and create a project with the + button.
+5. Click SDK & Extension > Open checkout test. Allow monitoring and click Buy Now twice.
+   Return to Overview. Expand the TypeError group and inspect the newest report.
+   Click Jump to error. Two matching clicks count as two reports.
+6. Close the server with Ctrl+C when finished. Start-V5.cmd reopens the same data next time.
+
+Only the local JSON database is copied. Your source folder stays untouched.
+If your project is missing, stop here and check your old folder before creating new data.
+The optional .env file is never imported. Do not post keys or databases online.
