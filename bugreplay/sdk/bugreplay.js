@@ -45,6 +45,21 @@
     }
     return matches.length===1?matches[0]:'';
   }
+  // Recognize a narrow, immutable inline declaration. Return only its type.
+  function bindingHint(fn,symbol,url){
+    if(!fn||!symbol||!w.document||url!==w.location.href.split('#')[0])return '';
+    const found=[];
+    for(const script of Array.from(w.document.scripts).slice(0,50)){
+      if(script.src||script.textContent.length>32000)continue;
+      for(const m of script.textContent.matchAll(/\bfunction\s+([\w$]+)\s*\([^()]*\)\s*\{([^{}]*)\}/g)){
+        if(m[1]!==fn)continue;
+        const assignment=m[2].match(/^\s*const\s+([\w$]+)\s*=\s*(null|-?\d+(?:\.\d+)?)\s*;\s*return\s+([\w$]+)(?:\.[\w$]+|\(\))\s*;?\s*$/);
+        found.push(assignment&&assignment[1]===symbol&&assignment[3]===symbol?
+          (assignment[2]==='null'?'null':'number'):'');
+      }
+    }
+    return found.length===1?found[0]:'';
+  }
   function capture(e,rejected=false){
     if(!active) return;
     try {
@@ -57,6 +72,11 @@
       const property=id(read?.[2]);
       let message=title;
       if(property || id(symbol?.[1]) || /^(Failed to fetch|Maximum call stack size exceeded|Invalid array length)$/.test(raw)) message+=': '+raw;
+      // A parser error may quote the payload. Keep the operation, drop its input.
+      if(title==='SyntaxError' && (/^(?:\s*at\s+)?JSON\.parse(?:\s|@|$)/m.test(String(err.stack||'').split('\n').slice(1,3).join('\n')) ||
+         /not valid JSON|JSON\.parse|end of JSON input|in JSON at position/i.test(raw))){
+        message='SyntaxError: JSON parsing failed';
+      }
       const frames=[];
       for(const line of (typeof err.stack==='string'?err.stack.slice(0,5000):'').split('\n').slice(0,16)){
         const m=line.match(/^\s*(?:at\s+)?(?:async\s+)?(?:([\w$.]+)(?:\s+\(|@))?(https?:\/\/[^\s]+):(\d+):(\d+)\)?$/);
@@ -71,6 +91,7 @@
       const source={file,line:e.lineno||first?.line,column:e.colno||first?.column,fn,property,
         variable:candidate(fn,property,url),kind:rejected?'promise':'error'};
       const stackTrace=frames.map(f=>'at '+(f.fn||'anonymous')+' ('+fileName(f.url)+':'+f.line+':'+f.column+')').join('\n');
+      source.bindingHint=bindingHint(fn,source.variable||id(symbol?.[1]),url);
       void report({title,errorMessage:message,source,stackTrace});
     }catch{void report({title:rejected?'Unhandled rejection':'JavaScript error'});}
   }
@@ -115,15 +136,21 @@
   function init(options = {}) {
     if (!options.apiKey || !options.endpoint) throw new Error('Project key and endpoint required');
     const first = !config;
-    config = {apiKey:options.apiKey, endpoint:new URL(options.endpoint,w.location.href).href};
+    config = {apiKey:options.apiKey,
+      routes:new Set((Array.isArray(options.publicPaths)?options.publicPaths:[]).filter(path=>
+        typeof path==='string'&&/^\/[a-z-]+(?:\/[a-z-]+)*$/.test(path)&&path.length<=80)),
+      endpoint:new URL(options.endpoint,w.location.href).href};
     setConsent(options.consentGranted);
     if (!first) return;
     w.addEventListener('click', e => {
       if (!active) return;
       const tag = String(e.target?.tagName || '').toLowerCase();
+      const action=e.target?.closest?.('[data-br-private]')?null:
+        e.target?.closest?.('[data-br-action]')?.getAttribute('data-br-action');
+      const label=['Buy now','Calculate total','Load catalog','Submit order','Apply coupon','Save','Sign in','Continue'].includes(action)?action:'';
       const target = ['button','a','input','select','label','div'].includes(tag) ? tag : 'element';
       if(interactions.length>=8)delete interactions[interactions.length-8].layout;
-      interactions.push({layout:layout(),type:'click',target,selector:target,timestampMs:Date.now()-started,
+      interactions.push({layout:layout(),type:'click',target:label||target,selector:target,timestampMs:Date.now()-started,
         x:Math.round(100*e.clientX/Math.max(w.innerWidth,1)),y:Math.round(100*e.clientY/Math.max(w.innerHeight,1))});
       if (interactions.length > 40) interactions.shift();
     },true);
@@ -140,7 +167,7 @@
             const verb = String(init?.method || input?.method || 'GET').toUpperCase();
             const method = ['GET','POST','PUT','DELETE','PATCH','HEAD'].includes(verb) ? verb : 'OTHER';
             void report({title:method+' HTTP '+response.status,severity:response.status>=500?'high':'medium',
-              failedRequest:{method,url:'[redacted]',status:response.status,durationMs:Date.now()-start,timestampMs:Date.now()-started}});
+              failedRequest:{method,url:url.origin===w.location.origin&&config.routes.has(url.pathname)?url.pathname:'[redacted]',status:response.status,durationMs:Date.now()-start,timestampMs:Date.now()-started}});
           }
         } catch { /* Diagnostics must never break the host request. */ }
       }

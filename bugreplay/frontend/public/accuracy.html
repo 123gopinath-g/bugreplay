@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BugReplay / Accuracy lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0,#242252,transparent 44%),#0a0c15;color:#f6f6fd;font:15px/1.55 system-ui,sans-serif;min-height:100vh}main{margin:auto;max-width:960px;padding:36px 20px}header,.row,.bar,.stats{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}header{padding-bottom:22px;border-bottom:1px solid #323449}b{font-weight:650}header b{font-size:19px}header i{font:700 16px monospace;padding:8px;background:#6c62ed;border-radius:10px;margin-right:9px}a,summary{color:#b7b5ff;cursor:pointer;text-decoration:none}h1{font-size:clamp(29px,5vw,44px);letter-spacing:-.045em;margin:26px 0 2px}p{margin:5px 0 14px;color:#b9bfd5}section,article{border:1px solid #303349;border-radius:17px;background:#141725;padding:20px;margin-bottom:12px}section{margin:24px 0}.stats{margin:28px 0 18px;gap:20px}.stats div{flex:1;min-width:102px}.stats b{display:block;font-size:24px}small,.stats,output{font-size:13px;color:#b9bfd5}button,input{font:inherit}button{border:none;border-radius:10px;cursor:pointer;background:#6353df;color:white;font-weight:600;padding:11px 17px}button:disabled{opacity:.48;cursor:default}button:hover:enabled{background:#796af2}input[type=password]{background:#080b16;color:white;border:1px solid #434865;border-radius:10px;flex:1;min-width:160px;padding:12px}input[type=checkbox]{accent-color:#8274ff;width:17px;height:17px;vertical-align:middle}label{display:block;margin:10px 0}.num{font:14px monospace;color:#ababff;letter-spacing:1px;margin-right:10px}h2{font-size:18px;margin:0}summary{font-size:14px;margin-top:10px}pre{background:#090c15;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:9px;color:#a2ede4}details p{margin:14px 0}output{display:block;margin-top:8px;overflow-wrap:anywhere}.ok{color:#62e7ca}.warn{color:#ffbd8f}select{font:inherit;background:#20243a;color:white;padding:7px;border:1px solid #404569;border-radius:7px;margin-left:6px}footer{margin:24px 0;color:#a6adc9}button.secondary{background:#272c45}strong{color:white}
+</style>
+<main>
+<header><b><i>&gt;_</i> BugReplay</b><a href="/" target="_blank" rel="noreferrer">Live dashboard ↗</a></header>
+<h1>How accurate is the diagnosis?</h1>
+<p>Five controlled failures. HTTP responses are simulated in this tab. One click per test. Compare the diagnosis with the actual code.</p>
+<section data-br-private>
+<b>01 &nbsp; Connect a test project</b>
+<p>In your live dashboard, select your project and open SDK &amp; Extension. Copy the Active Project API Key only.</p>
+<div class="row"><input type="password" id="key" autocomplete="off" aria-label="Project write key" placeholder="br_live_…"><button id="connect">Enable tests</button></div>
+<label><input id="allow" type="checkbox"> I agree to send these test errors, browser details and masked clicks to my live BugReplay project for diagnosis.</label>
+<small>Each accepted report uses quota and may trigger a Gemini request. No purchase is made. The key stays in memory and goes only to this BugReplay service.</small>
+<output id="state" role="status">Disconnected · No reports sent</output></section>
+<div class="bar"><b>02 &nbsp; Run &amp; review</b><button class="secondary" id="export">Save results</button></div>
+<div class="stats"><div>Reports accepted<b id="count">0 / 5</b></div><div>SDK evidence<b id="evidence">—</b></div><div>Assisted reviews<b id="reviews">0 / 5</b></div><div>Diagnosis score<b id="score">—</b></div></div>
+<p>After each test, open its report ID in Overview → Inspect report. Compare the engine and diagnosis with the answer below. Score the whole diagnosis for Gemini-assisted reports. Local fallback is tracked separately.</p>
+<div id="list"></div><footer>SDK evidence counts three checks per report. Diagnosis scores only the reviews you submit. These cases cover specific examples, not overall reliability. Save results before closing or refreshing.</footer>
+</main>
+<script>
+// Each test deliberately fails once. The answer key is never attached to reports.
+function checkout(){
+  const product = null;
+  return product.price;
+}
+function calculateTotal(){
+  return 500 - discountAmount;
+}
+async function loadCatalog(){
+  const response = await fetch('/catalog');
+  const text = await response.text();
+  return JSON.parse(text);
+}
+async function submitOrder(){
+  return fetch('/orders');
+}
+function applyCoupon(){
+  const coupon = 20;
+  return coupon();
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const original=window.fetch.bind(window);
+let active=null, enabled=false;
+window.fetch=async function(input,options){
+ if(input==='/catalog')return new Response('{"items":[1,]}',{status:200});
+ if(input==='/orders')return new Response('{}',{status:500});
+ if(new URL(input,location.href).pathname!=='/api/bugs/ingest')return original(input,options);
+ const test=active;
+ if(!test||!enabled)return new Response(null,{status:403});
+ active=null; BugReplay.setConsent(false);
+ const report=JSON.parse(options.body);
+ try{
+  const r=await original(input,options),result=await r.clone().json().catch(()=>({}));
+  if(r.status===201&&result.bug?.code){
+    test.code=result.bug?.code;
+    const s=report.source||{},net=report.failedRequest;
+    test.checks=[report.title===test.kind,
+      test.net?net?.method==='GET'&&net?.status===500&&net.url==='/orders':s.fn===test.fn.name&&s.file==='accuracy.html'&&s.line===test.line,
+      report.interactions.length===1&&report.interactions[0].target===test.title];
+    test.actual=[report.errorMessage,net?'GET '+net.status+' · '+net.url:[s.file,s.line,s.column].join(':')+' · '+(s.fn||'unknown function')+'()'+(s.variable?' · '+s.variable:''),report.interactions.length+' click(s)'].join(' | ');
+    test.out.className='ok';test.out.textContent=test.code+' · '+test.actual+' · '+test.checks.filter(Boolean).length+'/3 checks';
+    test.engine.disabled=false;
+  }else fail(test,r.status);
+  return r;
+ }catch{fail(test,502);return new Response(null,{status:502});}
+ finally{busy=false;refresh();}
+};
+</script>
+<script src="/sdk/bugreplay.js"></script>
+<script>
+const cases=[
+ [checkout,'Buy now','TypeError','product.price','product is explicitly null. Reading price fails before a purchase can occur.','Check product before reading price. Stop checkout and show an unavailable message if missing.'],
+ [calculateTotal,'Calculate total','ReferenceError','500 - discountAmount','discountAmount was never declared.','Pass a validated discountAmount into calculateTotal. Default to zero only if the business rule allows it.'],
+ [loadCatalog,'Load catalog','SyntaxError','JSON.parse(text)','GET /catalog returns HTTP 200 with invalid JSON, {"items": [1,]}. The trailing comma causes parsing to fail.','Return valid JSON and handle parsing failures. Do not assume the server returned an HTTP error.'],
+ [submitOrder,'Submit order','GET HTTP 500',"fetch('/orders')",'GET /orders intentionally returns HTTP 500. The SDK allows this public path and does not send a source line for HTTP failures.','Handle a non-OK response and show a failure state. Inspect server logs. A precise server cause cannot be inferred from HTTP 500.'],
+ [applyCoupon,'Apply coupon','TypeError','coupon()','coupon is the number 20. Calling a number as a function throws.','Use coupon as a numeric value or supply a function. A null check alone is insufficient.']
+].map(([fn,title,kind,needle,why,fix],i)=>({fn,title,kind,needle,why,fix,net:i===3}));
+let busy=false;
+const criteria=['Correct error type and failing operation','Correct location and function, or GET and status for HTTP','Cause matches the fixture or clearly explains missing evidence','Useful fix that addresses the failure','No invented facts, variable names or server causes stated as certain'];
+const source=document.documentElement.outerHTML.split('\n');
+const offset=source.findIndex(x=>x.includes('function checkout()'));
+for(const [i,t] of cases.entries()){
+ t.line=source.findIndex((x,n)=>n>=offset&&x.includes(t.needle))-offset+24;
+ const article=document.createElement('article');
+ article.innerHTML='<div class="bar"><h2><span class="num">0'+(i+1)+'</span>'+t.title+'</h2><button class="run" disabled>'+t.title+'</button></div><output role="status">Ready once enabled</output><details><summary>Answer key &amp; review</summary><pre></pre><p></p><p></p><label>Diagnosis engine <select disabled><option value="">Not reviewed</option><option>Gemini</option><option>Local</option></select></label><div hidden></div></details>';
+ $('list').append(article);
+ t.run=article.querySelector('.run');t.run.setAttribute('data-br-action',t.title);t.out=article.querySelector('output');t.engine=article.querySelector('select');
+ article.querySelector('pre').textContent=t.kind+' · accuracy.html line '+t.line+'\n'+t.fn.toString();
+ const ps=article.querySelectorAll('p'); ps[0].textContent=t.why;ps[1].textContent='Expected repair · '+t.fix;
+ const review=article.querySelector('details div');
+ review.innerHTML=criteria.map(c=>'<label><input type="checkbox"> '+c+'</label>').join('')+'<button class="secondary">Score this review</button>';
+ t.engine.onchange=()=>{review.hidden=t.engine.value!=='Gemini';t.points=null;refresh()};
+ review.onchange=()=>{t.points=null;refresh()};
+ review.querySelector('button').onclick=()=>{t.points=review.querySelectorAll('input:checked').length;refresh()};
+ // Capture phase runs before the SDK listener so every trial starts with a clean click history.
+ window.addEventListener('click',event=>{
+  if(event.target!==t.run||!enabled||busy)return;
+  active=t;busy=true;BugReplay.setConsent(true);
+  t.out.className='';t.out.textContent='Waiting for BugReplay…';
+  setTimeout(()=>{if(active===t){active=null;busy=false;BugReplay.setConsent(false);fail(t,0);refresh()}},10000);
+ },true);
+ t.run.onclick=()=>{if(active===t){refresh();const trigger=t.fn;void trigger()}};
+}
+function fail(t,status){
+ t.out.className='warn';
+ t.out.textContent=status===401?'Project key rejected. Disconnect and check the key.':status===429?'Rate or report limit reached. Check plan usage.':status?'HTTP '+status+' · Check Overview before retrying.':'No SDK report detected. Try Chrome or Edge.';
+}
+function refresh(){
+ const sent=cases.filter(t=>t.code),graded=cases.filter(t=>t.points!=null);
+ $('count').textContent=sent.length+' / 5';
+ $('evidence').textContent=sent.length?sent.reduce((n,t)=>n+t.checks.filter(Boolean).length,0)+' / '+sent.length*3:'—';
+ $('reviews').textContent=graded.length+' / 5';
+ $('score').textContent=graded.length?graded.reduce((n,t)=>n+t.points,0)+' / '+graded.length*5:'—';
+ for(const t of cases){t.run.disabled=!enabled||busy||!!t.code;t.run.textContent=t.code?'Captured':t.title}
+ $('connect').disabled=busy;
+}
+function disconnect(){
+ enabled=false;BugReplay.setConsent(false);BugReplay.init({apiKey:'disabled',endpoint:'/api/bugs/ingest',consentGranted:false});
+ $('key').disabled=false;$('allow').checked=false;$('connect').textContent='Enable tests';$('state').textContent='Disconnected · Any request already sent may finish.';refresh();
+}
+$('allow').onchange=()=>{if(enabled&&!$('allow').checked)disconnect()};
+$('connect').onclick=()=>{
+ if(enabled)return disconnect();
+ const key=$('key').value.trim();
+ if(!/^br_live_[a-zA-Z0-9_-]{8,100}$/.test(key)||!$('allow').checked){$('state').textContent='Paste only the br_live_ project key and tick consent.';return}
+ BugReplay.init({apiKey:key,publicPaths:['/orders'],endpoint:'/api/bugs/ingest',consentGranted:false});enabled=true;
+ $('key').value='';$('key').disabled=true;$('connect').textContent='Disconnect';$('state').textContent='Enabled · First test will verify the project key.';refresh();
+};
+$('export').onclick=()=>{
+ const data=cases.map(t=>({test:t.title,expected:t.kind,line:t.line,report:t.code||null,actual:t.actual,checks:t.checks,engine:t.engine.value,score:t.points??null,criteria:t.points==null?[]:criteria.filter((_,i)=>t.engine.closest('details').querySelectorAll('input')[i].checked)}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='BugReplay-results.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);
+};
+</script></html>

@@ -4,7 +4,7 @@
 <main><small>BUGREPLAY / CHECKOUT TEST</small><h1>Test your first report</h1>
 <p>Buy Now deliberately triggers a checkout error. Each click uses one report. No order or payment is created.</p>
 <label><input type="checkbox" id="consent"> Allow error monitoring and layout capture</label>
-<button disabled id="buy">Buy Now</button><div role="status" id="result">Return to Overview to inspect the report.</div></main>
+<button disabled data-br-action="Buy now" id="buy">Buy Now</button><div role="status" id="result">Return to Overview to inspect the report.</div></main>
 <script src="/sdk/bugreplay.js"></script><script>
 const key=decodeURIComponent(location.hash.slice(1));
 history.replaceState(null,'',location.pathname);

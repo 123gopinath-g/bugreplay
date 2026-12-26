@@ -14,7 +14,7 @@ function cleanClicks(events){
   const pct=n=>Number.isFinite(n)?Math.min(100,Math.max(0,n)):0;
   return events.slice(-40).filter(e=>e&&typeof e==='object').map(e=>({
     type:['click','navigate','input','scroll'].includes(e.type)?e.type:'event',
-    target:['button','a','input','select','label','div'].includes(e.target)?e.target:'element',
+    target:['button','a','input','select','label','div','Buy now','Calculate total','Load catalog','Submit order','Apply coupon','Save','Sign in','Continue'].includes(e.target)?e.target:'element',
     timestampMs:Math.min(86400000,Math.max(0,Number(e.timestampMs)||0)),
     x:pct(e.x),y:pct(e.y),
     layout:Array.isArray(e.layout)?e.layout.slice(0,60).filter(row=>Array.isArray(row)&&row.length===5&&
@@ -26,7 +26,7 @@ function sourceInfo(s){
   const id=v=>typeof v==='string'&&/^[a-zA-Z_$][\w$]{0,47}$/.test(v)?v:'';
   const pos=v=>Number.isSafeInteger(v)&&v>0&&v<100000000?v:undefined;
   const file=typeof s.file==='string'&&/^[\w.-]{1,90}$/.test(s.file)?s.file:'';
-  return {file,line:pos(s.line),column:pos(s.column),fn:id(s.fn),property:id(s.property),variable:id(s.variable),kind:s.kind==='promise'?'promise':'error'};
+  return {file,bindingHint:['number','null'].includes(s.bindingHint)?s.bindingHint:undefined,line:pos(s.line),column:pos(s.column),fn:id(s.fn),property:id(s.property),variable:id(s.variable),kind:s.kind==='promise'?'promise':'error'};
 }
 
 /**
