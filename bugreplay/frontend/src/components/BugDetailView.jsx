@@ -352,7 +352,7 @@ export default function BugDetailView({ autoPlay, bug, defaultRepo, onBack, onUp
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Sparkles size={17} color="var(--info)" />
-                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{ai.provider?.startsWith('gemini:')?'Gemini diagnosis':'Local diagnosis'}</h2>
+                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{ai.geminiNote?'Evidence + Gemini':ai.provider?.startsWith('gemini:')?'Gemini diagnosis':'Local diagnosis'}</h2>
               </div>
               <span className="badge badge-low mono">{ai.confidence || 'Medium'} confidence</span>
             </div>
@@ -397,6 +397,8 @@ export default function BugDetailView({ autoPlay, bug, defaultRepo, onBack, onUp
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', whiteSpace: 'pre-line', marginBottom: 12 }}>
               {ai.suggestedFix}
             </div>
+            {ai.verification && <p><strong>How to verify</strong><br />{ai.verification}</p>}
+            {ai.geminiNote && <p><strong>Gemini suggestion · unverified</strong><br />{ai.geminiNote}</p>}
             {ai.codeSnippet && <pre className="code-block">{ai.codeSnippet}</pre>}
           </div>
 

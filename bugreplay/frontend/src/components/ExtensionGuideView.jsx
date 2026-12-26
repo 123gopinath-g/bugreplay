@@ -47,6 +47,9 @@ export default function ExtensionGuideView({ activeProject, notify }) {
           </div>
 
           {apiKey&&<a className="btn btn-primary" target="_blank" rel="noreferrer" href={api.origin+'/check.html#'+encodeURIComponent(apiKey)}>Open checkout test ↗</a>}
+          {apiKey&&<a className="btn" target="_blank" rel="noreferrer" href={api.origin+'/accuracy.html'}>Test five errors ↗</a>}
+          <p>To name a safe action in replay, add <code>data-br-action="Buy now"</code> to the button. Other supported labels include Save, Sign in, Continue, Calculate total, Load catalog, Submit order and Apply coupon.</p>
+          <p>Optional SDK setting <code>{'publicPaths: ["/orders"]'}</code> shows an approved same-origin route on failed requests. Only list public paths without personal data. Query strings stay hidden.</p>
           <div className="field-group">
             <label className="field-label">Active Project API Key</label>
             <div style={{ display: 'flex', gap: 8 }}>

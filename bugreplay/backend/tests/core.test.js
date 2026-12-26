@@ -67,9 +67,9 @@ test('AI heuristic diagnosis generates steps and code snippet for 500 errors', (
     interactions: [{ type: 'click', target: 'Place Order', selector: '#checkout-submit-btn' }],
     consoleLogs: [{ level: 'error', message: '500 Internal Server Error' }],
   });
-  assert.equal(diag.confidence, 'High');
+  assert.equal(diag.confidence, 'Low');
   assert.ok(diag.reproductionSteps.length >= 2);
-  assert.match(diag.codeSnippet, /app\.post/);
+  assert.match(diag.codeSnippet, /response\.ok/);
 });
 
 test('Playwright generator outputs valid runnable test code', () => {

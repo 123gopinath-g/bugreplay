@@ -37,7 +37,7 @@ const bugReportSchema = new mongoose.Schema(
     status: { type: String, enum: ['unresolved', 'in_progress', 'resolved', 'verified'], default: 'unresolved' },
     page: { type: String, default: '/' },
     errorMessage: { type: String, default: '' },
-    source: {file:String,line:Number,column:Number,fn:String,property:String,variable:String,kind:String},
+    source: {file:String,bindingHint:String,line:Number,column:Number,fn:String,property:String,variable:String,kind:String},
     stackTrace: { type: String, default: '' },
     fingerprint: { type: String, index: true },
     environment: {
