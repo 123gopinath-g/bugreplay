@@ -40,13 +40,22 @@ async function seedIfEmpty() {
 async function connectDatabase() {
   if (config.mongodbUri) {
     try {
-      await mongoose.connect(config.mongodbUri, { serverSelectionTimeoutMS: 3500 });
+      await mongoose.connect(config.mongodbUri, { serverSelectionTimeoutMS: 30000});
       mode = 'mongo';
       console.log(`[BugReplay DB] Connected to MongoDB`);
       await seedIfEmpty();
       return mode;
     } catch (err) {
-      if (config.production) throw new Error("MongoDB unavailable");
+     if (config.production) {
+  const info = [err.name, err.code, err.message, err.cause?.message].join(' ');
+  const reason =
+    /bad auth|authentication failed|AuthFailed/i.test(info) || err.code === 18 ? 'AUTH' :
+    /MongoParseError|invalid URL|URI malformed|connection string/i.test(info) ? 'URI' :
+    /querySrv|queryTxt|ENOTFOUND|EAI_AGAIN/i.test(info) ? 'DNS' :
+    /certificate|SSL|TLS/i.test(info) ? 'TLS' :
+    /ServerSelection|timed out|ECONN/i.test(info) ? 'NETWORK' : 'OTHER';
+  throw new Error('MongoDB unavailable - ' + reason);
+}
       console.warn(`[BugReplay DB] MongoDB unreachable. Falling back to local JSON store.`);
     }
   }
