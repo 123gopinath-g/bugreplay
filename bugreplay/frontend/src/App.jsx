@@ -31,6 +31,7 @@ import BugDetailView from './components/BugDetailView';
 import ClustersView from './components/ClustersView';
 import CaptureSandbox from './components/CaptureSandbox';
 import ExtensionGuideView from './components/ExtensionGuideView';
+import ConnectGitHub,{finishGitHub} from './components/ConnectGitHub';
 import BrowserAlerts, {disableAlerts} from './components/BrowserAlerts';
 import SettingsView from './components/SettingsView';
 import NewProjectModal from './components/NewProjectModal';
@@ -75,6 +76,14 @@ function Dashboard() {
     setProjects(res.projects);
     setActiveProjectId((curr) => curr || res.projects[0]?.id || '');
   }, []);
+
+  useEffect(()=>{
+    if(!user)return;
+    finishGitHub()?.then(project=>{
+      setActiveProjectId(project);
+      setView('settings');
+    }).catch(()=>{setView('settings');notify('GitHub authorization expired or was cancelled. Try again.','danger');});
+  },[user]);
 
   const generation=useRef(0);
   const snapshot=useRef(null);
@@ -354,7 +363,7 @@ function Dashboard() {
           )}
 
           {view === 'settings' && (
-            <><BrowserAlerts/><SettingsView onReset={loadBugsAndClusters} notify={notify} /></>
+            <><BrowserAlerts/><ConnectGitHub key={activeProject?.id} project={activeProject}/><SettingsView onReset={loadBugsAndClusters} notify={notify} /></>
           )}
         </main>
       </div>

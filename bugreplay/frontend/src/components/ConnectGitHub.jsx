@@ -1,0 +1,87 @@
+import React,{useState,useEffect} from 'react';
+import {Github} from 'lucide-react';
+import {api,bugApi} from '../api/client';
+
+export function finishGitHub(){
+  const params=new URLSearchParams(location.search);
+  const state=params.get('state');
+  if(!state||(!params.has('code')&&!params.has('error')))return;
+  const key='fix.oauth.'+state;
+  const project=sessionStorage.getItem(key);
+  sessionStorage.removeItem(key);
+  history.replaceState(null,'',location.pathname);
+  if(!project||!params.has('code'))return Promise.reject(Error());
+  return api.post('/autofix/connect',{state,code:params.get('code'),project}).then(()=>project);
+}
+
+export default function ConnectGitHub({project}){
+  const [status,setStatus]=useState(null);
+  const [choices,setChoices]=useState([]);
+  const [selected,select]=useState('');
+  const [note,setNote]=useState('');
+  const [busy,setBusy]=useState(false);
+  const post=async(action,extra={})=>(await api.post('/autofix/'+action,{project:project.id,...extra},{timeout:30000})).data;
+  async function update(action){
+    setBusy(true);setNote('');
+    try{
+      if(action==='start'){
+        const {url,state}=await post('start');
+        sessionStorage.setItem('fix.oauth.'+state,project.id);
+        location.assign(url);
+        return;
+      }
+      if(action)await post(action,{repoId:Number(selected)});
+      const current=await post('status');
+      setStatus(current);setChoices([]);select('');
+      if(current.login&&!current.repo){
+        const {choices}=await post('repos');
+        setChoices(choices);
+        if(choices.length===1)select(String(choices[0].id));
+        if(!choices.length)setNote('Install the app on a repository you can write to, then refresh the list.');
+      }
+    }catch{setNote('Could not load GitHub access. Check your installation or reconnect.');}
+    finally{setBusy(false);}
+  }
+  async function practice(){
+    setBusy(true);
+    try{
+      const {bug}=await bugApi.ingestBug({
+        consentGranted:true,title:'TypeError',page:'/notification-practice',
+        errorMessage:"TypeError: Cannot read properties of null (reading 'price')",
+        source:{file:'notification-checkout.js',fn:'checkoutExample',line:3,column:18,variable:'product',property:'price'},
+        severity:'medium',description:'Simulated missing product for notification practice.'
+      },project.apiKey);
+      setNote('Practice report '+bug.code+' saved. Check your notifications or open the report in Overview. Repeated alerts are grouped for five minutes.');
+    }catch{setNote('Could not confirm the practice report. Check Overview before retrying.');}
+    finally{setBusy(false);}
+  }
+  useEffect(()=>{if(project)update();},[project?.id]);
+  if(!project)return null;
+  return <section className="card card-pad" style={{marginBottom:20,overflowWrap:'anywhere'}}>
+    <h2 style={{fontSize:18,display:'flex',gap:10,alignItems:'center'}}><Github size={20}/>One-click AutoFix</h2>
+    <p>Project · <strong>{project.name}</strong></p>
+    {status?.configured===false?<p>GitHub App setup is pending on this server. Browser alerts still work.</p>:
+    status&&<>
+      <p>Yes opens a pull request for a supported missing-data error. It never merges. Linked repository names may appear on your lock screen. Enable browser alerts on a private device.</p>
+      {status.login&&<p>Connected as <strong>{status.login}</strong>{status.repo&&<> · Enabled for <strong>{status.repo}</strong></>}</p>}
+      {status.repo?.toLowerCase()==='123gopinath-g/bugreplay'&&<div>
+        <p>Send a simulated report for examples/notification-checkout.js. This uses one report and may call Gemini. Choose Yes in the alert to create a real practice PR, then close it without merging.</p>
+        <button className="btn btn-primary" disabled={busy} onClick={practice}>Send practice alert</button>
+      </div>}
+      {!status.repo&&<p>First <a href={status.install} target="_blank" rel="noreferrer">install the GitHub App</a> on your chosen repository. Return here to authorize GitHub and select the repository.</p>}
+      {!!choices.length&&<label>Repository<select className="input" value={selected} disabled={busy} onChange={e=>select(e.target.value)}>
+        <option value="">Select a repository</option>{choices.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+      </select></label>}
+      <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:12}}>
+        {!status.login?<button disabled={busy} className="btn btn-primary" onClick={()=>update('start')}>Connect GitHub</button>:<>
+          {status.repo?<button disabled={busy} className="btn" onClick={()=>update('disable')}>Disable for this project</button>:<>
+            <button disabled={!selected||busy} className="btn btn-primary" onClick={()=>update('enable')}>Enable AutoFix</button>
+            <button disabled={busy} className="btn" onClick={()=>update()}>Refresh repositories</button>
+          </>}
+          <button disabled={busy} className="btn" onClick={()=>{if(confirm('Disconnect GitHub and disable AutoFix for all your projects?'))update('disconnect');}}>Disconnect all projects</button>
+        </>}
+      </div>
+    </>}
+    <div role="status">{busy?'Checking GitHub access…':note}</div>
+  </section>;
+}
