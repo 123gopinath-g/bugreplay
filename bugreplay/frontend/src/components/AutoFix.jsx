@@ -1,0 +1,50 @@
+import React,{useRef,useState} from 'react';
+import {target,demo,propose,limit} from '../utils/guardFix';
+
+export default function AutoFix({bug}){
+  const source=target(bug);
+  const [plan,setPlan]=useState(null);
+  const [note,setNote]=useState('');
+  const [busy,setBusy]=useState(false);
+  const input=useRef();
+  if(!source)return null;
+  const sample=source.file==='accuracy.html'&&source.fn==='checkout'&&source.property==='price';
+  async function choose(file){
+    if(!file)return;
+    setBusy(true);setPlan(null);setNote('');
+    try{
+      if(file.size>limit)throw Error('Select a UTF-8 file under 512 KB.');
+      const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+      setPlan({...propose(bug,file.name,text),name:file.name});
+    }catch(e){setNote(e instanceof TypeError?'Choose a UTF-8 source file.':e.message);}
+    finally{setBusy(false);}
+  }
+  function approve(){
+    const url=URL.createObjectURL(new Blob([plan.fixed],{type:'application/octet-stream'}));
+    const link=document.createElement('a');
+    link.href=url;link.download=plan.name.replace(/(\.[^.]+)$/,'.fixed$1');
+    link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    setNote('Download requested. Run the copy with missing and valid data before marking this report verified.');
+  }
+  const btn={display:'flex',flexWrap:'wrap',gap:8};
+  return <section className="card card-pad">
+    <h2 style={{fontSize:16,marginTop:0}}>AutoFix · Missing data</h2>
+    {!plan?<><p>Preview a guard for <code>{source.fn}()</code> in <code>{source.file}</code> at line {source.line}. Files stay in your browser.</p>
+    <div style={btn}>
+      {sample&&<button className="btn btn-primary" disabled={busy} onClick={()=>{setNote('');setPlan({...demo(),name:'checkout.js',sample:true});}}>Try checkout example</button>}
+      <button className="btn" disabled={busy} onClick={()=>input.current.click()}>Choose source file</button>
+      <input ref={input} type="file" hidden accept=".js,.mjs,.html,.htm" onChange={e=>{choose(e.target.files[0]);e.target.value='';}}/>
+    </div></>:<>
+      <p>{plan.sample?'Practice copy with a product parameter. The live test stays unchanged.':'Matched '+plan.name+' at line '+source.line+'.'}</p>
+      <strong>Before</strong><pre className="code-block">{plan.before}</pre>
+      <strong>After</strong><pre className="code-block">{plan.after}</pre>
+      <p>Missing {plan.obj} data will show an alert and return undefined. Check the caller stops safely. This does not restore missing data.</p>
+      <p>Syntax checked. Your original file stays unchanged.</p>
+      <div style={btn}>
+        <button className="btn btn-primary" onClick={approve}>Approve &amp; download copy</button>
+        <button className="btn" onClick={()=>{setPlan(null);setNote('');}}>Cancel</button>
+      </div>
+    </>}
+    <div role="status" style={{marginTop:10}}>{note}</div>
+  </section>;
+}
