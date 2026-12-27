@@ -93,6 +93,7 @@ router.post('/ingest', async (req, res) => {
     rawBug.githubIssue = null;
 
     const saved = await db.bugs.create(rawBug);
+    void require('../push').sendAlert(project.ownerId, saved);
     refund = null;
     return res.status(201).json({ bug: { id: saved.id, code: saved.code }, masked: true });
   } catch (err) {
