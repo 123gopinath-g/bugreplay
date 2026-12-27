@@ -403,7 +403,7 @@ export default function BugDetailView({ autoPlay, bug, defaultRepo, onBack, onUp
             {ai.codeSnippet && <pre className="code-block">{ai.codeSnippet}</pre>}
           </div>
 
-          <React.Suspense fallback={null}><AutoFix key={bug.id} bug={bug}/></React.Suspense>
+          <React.Suspense fallback={null}><AutoFix key={bug.id} bug={bug} defaultRepo={defaultRepo}/></React.Suspense>
           {/* Verify Fix */}
           <div className="card card-pad">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>

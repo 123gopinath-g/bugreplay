@@ -1,8 +1,10 @@
+import GitHubFix from './GitHubFix';
 import React,{useRef,useState} from 'react';
 import {target,demo,propose,limit} from '../utils/guardFix';
 
-export default function AutoFix({bug}){
+export default function AutoFix({bug,defaultRepo}){
   const source=target(bug);
+  const [github,setGithub]=useState(false);
   const [plan,setPlan]=useState(null);
   const [note,setNote]=useState('');
   const [busy,setBusy]=useState(false);
@@ -29,10 +31,11 @@ export default function AutoFix({bug}){
   const btn={display:'flex',flexWrap:'wrap',gap:8};
   return <section className="card card-pad">
     <h2 style={{fontSize:16,marginTop:0}}>AutoFix · Missing data</h2>
-    {!plan?<><p>Preview a guard for <code>{source.fn}()</code> in <code>{source.file}</code> at line {source.line}. Files stay in your browser.</p>
+    {github?<GitHubFix bug={bug} defaultRepo={defaultRepo} close={()=>setGithub(false)}/>:!plan?<><p>Preview a guard for <code>{source.fn}()</code> in <code>{source.file}</code> at line {source.line}. Local files stay in your browser.</p>
     <div style={btn}>
       {sample&&<button className="btn btn-primary" disabled={busy} onClick={()=>{setNote('');setPlan({...demo(),name:'checkout.js',sample:true});}}>Try checkout example</button>}
       <button className="btn" disabled={busy} onClick={()=>input.current.click()}>Choose source file</button>
+      <button className="btn" disabled={busy} onClick={()=>{setNote("");setGithub(true);}}>Fix with GitHub</button>
       <input ref={input} type="file" hidden accept=".js,.mjs,.html,.htm" onChange={e=>{choose(e.target.files[0]);e.target.value='';}}/>
     </div></>:<>
       <p>{plan.sample?'Practice copy with a product parameter. The live test stays unchanged.':'Matched '+plan.name+' at line '+source.line+'.'}</p>

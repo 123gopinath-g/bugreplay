@@ -1,0 +1,104 @@
+import {limit, propose, target} from './guardFix.js';
+
+export function repository(value){
+  const repo=String(value||'').trim().replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,'').replace(/\.git$/i,'');
+  if(!/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(repo)||/\/\.+$/.test(repo))
+    throw Error('Enter a GitHub repository as owner/repository.');
+  return repo;
+}
+
+function sha(value){
+  if(!/^[a-f0-9]{40}$/.test(value||''))throw Error('GitHub did not return a valid revision.');
+  return value;
+}
+
+// Use a dedicated client. Never attach the dashboard JWT or forward a redirect.
+function client(repo,token){
+  if(!/^github_pat_[a-zA-Z0-9_]{20,}$/.test(token))throw Error('Use a fine-grained GitHub token for this repository.');
+  return async (path,body)=>{
+    let response;
+    try{
+      response=await fetch('https://api.github.com/repos/'+repo+path,{
+        method:body?'POST':'GET', credentials:'omit',redirect:'error',cache:'no-store',
+        referrerPolicy:'no-referrer',
+        headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',
+          ...(body?{'Content-Type':'application/json'}:{})},
+        body:body?JSON.stringify(body):undefined, signal:AbortSignal.timeout(25000)
+      });
+    }catch{throw Error('GitHub did not respond. Check your connection and the repository before retrying.');}
+    if(!response.ok){
+      const reason={401:'Check the token and expiry.',403:'Check token permissions, repository rules and API limits.',
+        404:'Check the repository, path and token access.',409:'The repository changed. Preview again.',
+        422:'Check the branch and existing pull requests.'};
+      throw Error('GitHub '+response.status+'. '+(reason[response.status]||'Please retry later.'));
+    }
+    try{return await response.json();}catch{throw Error('GitHub returned an unreadable response.');}
+  };
+}
+async function revision(api,repo){
+  const info=await api('');
+  if(info.full_name?.toLowerCase()!==repo.toLowerCase()||info.archived||info.disabled||!info.default_branch)
+    throw Error('Check that the repository is active and has a default branch.');
+  const base=info.default_branch;
+  const ref=await api('/git/ref/heads/'+base.split('/').map(encodeURIComponent).join('/'));
+  return {base,head:sha(ref.object?.sha)};
+}
+function safePath(path){
+  return path.length<512 && path.split('/').every(part=>/^[a-zA-Z0-9_-][a-zA-Z0-9_. -]*$/.test(part));
+}
+
+export async function previewGitHub({bug,repo:input,path='',token}){
+  const repo=repository(input), s=target(bug);
+  if(!s)throw Error('Unsupported report.');
+  path=path.trim();
+  if(path&&(!safePath(path)||path.split('/').pop()!==s.file))
+    throw Error('Enter the exact repository path ending in '+s.file+'.');
+  const api=client(repo,token);
+  const {base,head}=await revision(api,repo);
+  const tree=sha((await api('/git/commits/'+head)).tree?.sha);
+  const nodes=await api('/git/trees/'+tree+'?recursive=1');
+  const matches=nodes.tree.filter(n=>n.type==='blob'&&['100644','100755'].includes(n.mode)
+    &&safePath(n.path)&&(path?n.path===path:n.path.split('/').pop()===s.file));
+  if(nodes.truncated)throw Error('Repository listing incomplete. Use a local copy instead.');
+  if(matches.length!==1)throw Error(matches.length?'Several files match. Enter the exact repository path.':'No matching regular source file found. Check the path.');
+  const file=matches[0];
+  if(file.size>limit)throw Error('Choose a file under 512 KB.');
+  const blob=await api('/git/blobs/'+sha(file.sha));
+  if(blob.encoding!=='base64'||blob.sha!==file.sha||blob.size>limit)throw Error('Unsupported GitHub file.');
+  let text;
+  try{
+    const bytes=Uint8Array.from(atob(blob.content),c=>c.charCodeAt(0));
+    if(bytes.length!==file.size)throw Error();
+    text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  }catch{throw Error('Choose a UTF-8 source file.');}
+  const patch=propose(bug,s.file,text);
+  return Object.freeze({...patch,repo,base,head,tree,path:file.path,mode:file.mode,line:s.line,
+    branch:'bugreplay/guard-'+crypto.randomUUID()});
+}
+
+// Only accept a plan created by the preview UI. No merge, update-ref or delete operation.
+export async function publishGitHub(plan,token){
+  const {repo,head,base,tree,path,branch,mode,fixed}=plan;
+  const api=client(repository(repo),token);
+  const latest=await revision(api,repo);
+  if(latest.head!==head||latest.base!==base)throw Error('The default branch changed. Cancel and preview the latest source.');
+  if(!/^bugreplay\/guard-[a-f0-9-]{36}$/.test(branch)||branch===base||!safePath(path))
+    throw Error('Invalid destination. Preview again.');
+  const changed=await api('/git/trees',{base_tree:tree,tree:[{path,mode,type:'blob',content:fixed}]});
+  const commit=await api('/git/commits',{tree:sha(changed.sha),parents:[head],message:'Guard a property read when data is missing'});
+  const ref='refs/heads/'+branch;
+  try{
+    const created=await api('/git/refs',{ref,sha:sha(commit.sha)});
+    if(created.ref!==ref||created.object?.sha!==commit.sha)throw Error('Unexpected branch response.');
+  }catch(error){
+    throw Error(error.message+' Check GitHub for '+branch+' before retrying.');
+  }
+  try{
+    const pr=await api('/pulls',{head:branch,base,title:'Guard a property read when data is missing',
+      body:'Adds an early return and a browser alert for missing data. Review the caller and test missing, zero and valid values before merging. Syntax checked only.'});
+    if(!Number.isSafeInteger(pr.number)||pr.number<=0)throw Error('Check the pull request list.');
+    return {url:'https://github.com/'+repo+'/pull/'+pr.number};
+  }catch(error){
+    return {manual:true,reason:error.message,url:'https://github.com/'+repo+'/compare/'+encodeURIComponent(base)+'...'+branch+'?expand=1'};
+  }
+}
