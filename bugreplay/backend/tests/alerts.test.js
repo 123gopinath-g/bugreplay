@@ -1,0 +1,72 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const config = require('../src/config');
+const {connectDatabase} = require('../src/db');
+const {app} = require('../src/index');
+
+test('web push isolates owners, groups duplicates and removes expired devices', async t => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(),'br-test-'));
+  Object.assign(config,{mongodbUri:'',localDbPath:path.join(dir,'db.json'),geminiApiKey:'',githubToken:''});
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  await connectDatabase();
+  const server = app.listen(0,'127.0.0.1');
+  await require('events').once(server,'listening');
+  t.after(()=> server.close());
+  const base = 'http://127.0.0.1:'+server.address().port;
+  async function call(route,token='',method='GET',data,status=200,key='') {
+    const r = await fetch(base+'/api/'+route,{method,headers:{'Content-Type':'application/json',
+      Authorization:'Bearer '+token,'x-bugreplay-key':key},body:JSON.stringify(data)});
+    assert.equal(r.status,status,method+' '+route+' returned '+r.status);
+    if(status<300 && status!==204) return r.json();
+  }
+  const register = async name => (await call('auth/register','','POST',{name,email:name+'@example.test',password:'local-test-pass'},201)).token;
+  const a=await register('alpha'), b=await register('beta');
+  const {project}=await call('projects',a,'POST',{name:'Contact'},201);
+  const provider=require('web-push');
+  const sub={endpoint:'https://fcm.googleapis.com/fcm/send/test',
+    keys:{auth:'a'.repeat(22),p256dh:provider.generateVAPIDKeys().publicKey}};
+  const sent=[];
+  let expired=false;
+  t.mock.method(provider,'sendNotification',async (target,data,options)=>{
+    if(expired) throw Object.assign(Error(),{statusCode:410});
+    const request=provider.generateRequestDetails(target,data,options);
+    sent.push({data:JSON.parse(data),encrypted:Buffer.isBuffer(request.body)});
+  });
+  await call('alerts/key','','GET',undefined,401);
+  const keys=await call('alerts/key',a);
+  assert.deepEqual(Object.keys(keys),['publicKey']);
+  assert.equal(keys.publicKey,(await call('alerts/key',b)).publicKey);
+  const post=(route,token,body=sub,status=204)=>call('alerts/'+route,token,'POST',body,status);
+  await post('subscribe',a,{...sub,endpoint:'https://example.org/fake'},400);
+  await post('subscribe',a);
+  await post('test',b,sub,404);
+  await post('unsubscribe',b);
+  await post('test',a);
+  assert.deepEqual(sent,[{data:{test:true},encrypted:true}]);
+  const ingest=()=>call('bugs/ingest','','POST',{title:'Sensitive text',consentGranted:true,severity:'high'},201,project.apiKey);
+  const {bug}=await ingest();
+  await ingest();
+  assert.equal(sent.length,2);
+  assert.deepEqual(sent[1].data,{id:bug.id,severity:'high'});
+  expired=true;
+  await post('test',a,sub,502);
+  assert.equal((await post('status',a,sub,200)).enabled,false);
+  await post('subscribe',a);
+  await post('unsubscribe',a);
+  await post('test',a,sub,404);
+});
+
+test('notification clicks open only the dashboard report URL',async()=>{
+  const listeners={};
+  let shown,url;
+  const self={location:{origin:'https://dashboard.example'},addEventListener:(name,fn)=>listeners[name]=fn,
+    clients:{openWindow:value=>{url=value;}},registration:{showNotification:(_,options)=>{shown=options;}}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../frontend/public/alerts-sw.js'),'utf8'),{URL,self});
+  listeners.push({data:{json:()=>({id:'a123',severity:'high',title:'private'})},waitUntil(){}});
+  assert.ok(!shown.body.includes('private'));
+  listeners.notificationclick({notification:{data:shown.data,close(){}},waitUntil(){}});
+  assert.equal(url,'https://dashboard.example/#report=a123');
+});

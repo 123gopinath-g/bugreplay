@@ -31,6 +31,7 @@ import BugDetailView from './components/BugDetailView';
 import ClustersView from './components/ClustersView';
 import CaptureSandbox from './components/CaptureSandbox';
 import ExtensionGuideView from './components/ExtensionGuideView';
+import BrowserAlerts, {disableAlerts} from './components/BrowserAlerts';
 import SettingsView from './components/SettingsView';
 import NewProjectModal from './components/NewProjectModal';
 
@@ -140,6 +141,7 @@ function Dashboard() {
     try {
       const id = typeof bugOrId === 'string' ? bugOrId : bugOrId.id;
       const res = await bugApi.getBug(id);
+      if(res.bug.projectId)setActiveProjectId(res.bug.projectId);
       setAutoPlay(play===true);setSelectedBug(res.bug);
       setView('detail');
       setSidebarOpen(false);
@@ -147,6 +149,14 @@ function Dashboard() {
       notify('Could not load bug report details', 'danger');
     }
   }
+
+  useEffect(()=>{
+    if(!user || !projects.length)return;
+    const match=window.location.hash.match(/^#report=([a-zA-Z0-9_-]{1,100})$/);
+    if(!match)return;
+    window.history.replaceState(null,'',window.location.pathname+window.location.search);
+    openBugDetail(match[1]);
+  },[user,projects]);
 
   if (authLoading) {
     return (
@@ -252,7 +262,7 @@ function Dashboard() {
               <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>
             </div>
-            <button type="button" className="btn btn-ghost btn-icon" title="Sign out" onClick={logout}>
+            <button type="button" className="btn btn-ghost btn-icon" title="Sign out" onClick={()=>disableAlerts().catch(()=>{}).finally(logout)}>
               <LogOut size={15} />
             </button>
           </div>
@@ -344,7 +354,7 @@ function Dashboard() {
           )}
 
           {view === 'settings' && (
-            <SettingsView onReset={loadBugsAndClusters} notify={notify} />
+            <><BrowserAlerts/><SettingsView onReset={loadBugsAndClusters} notify={notify} /></>
           )}
         </main>
       </div>
