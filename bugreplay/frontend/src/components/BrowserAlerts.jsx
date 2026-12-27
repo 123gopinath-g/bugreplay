@@ -24,6 +24,7 @@ export default function BrowserAlerts(){
   useEffect(()=>{
     if(!supported)return;
     let alive=true;
+    navigator.serviceWorker.getRegistration('/').then(r=>r?.update()).catch(()=>{});
     current().then(async sub=>{
       if(!sub)return;
       const result=await api.post('/alerts/status',{endpoint:sub.endpoint});

@@ -1,19 +1,48 @@
-// Notification branding lives here. No page caching or request interception.
-const brand = 'BugReplay';
-self.addEventListener('push', event => {
-  const data = event.data?.json() || {};
-  const id = /^[a-zA-Z0-9_-]{1,100}$/.test(data.id || '') ? data.id : '';
-  const severity = ['high','medium','low'].includes(data.severity) ? data.severity : '';
-  event.waitUntil(self.registration.showNotification(brand, {
-    body: data.test ? 'Your browser alerts are working.' :
-      (severity ? 'New ' + severity + ' priority report.' : 'New report.') + ' Tap to view the diagnosis.',
-    tag: id || 'alert-test', data: {id},
-  }));
+const brand='BugReplay';
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('push',event=>{
+  const data=event.data?.json()||{};
+  const id=/^[a-zA-Z0-9_-]{1,100}$/.test(data.id||'')?data.id:'';
+  const severity=['high','medium','low'].includes(data.severity)?data.severity:'';
+  const ticket=id&&data.ticket;
+  const buttons=ticket && typeof Notification!=='undefined' && Notification.maxActions>=2;
+  const options={
+    body:data.test?'Your browser alerts are working.':ticket?
+      (buttons?'Open a fix PR in '+data.repo+'?':'Open the report to approve a fix for '+data.repo+'.'):
+      (severity?'New '+severity+' priority report.':'New report.')+' Tap to view the diagnosis.',
+    tag:id||'alert-test',data:{id,ticket}
+  };
+  if(buttons)options.actions=[{action:'yes',title:'Yes, open PR'},{action:'no',title:'No'}];
+  event.waitUntil(self.registration.showNotification(brand,options));
 });
-self.addEventListener('notificationclick', event => {
+async function respond(id,ticket,decision){
+  let result={};
+  try{
+    const response=await fetch('/api/autofix/respond',{method:'POST',credentials:'omit',redirect:'error',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket,decision})});
+    if(response.ok)result=await response.json();
+  }catch{}
+  if(decision==='no'&&result.status==='declined')return;
+  const messages={
+    opened:'Pull request opened. Tap to review on GitHub.',
+    branch:'Branch created. Open the report to finish the pull request.',
+    working:'Already working on this report.',declined:'Fix declined. No changes made.',
+    expired:'Approval expired. Open the report to check the connection.',
+    review:'AutoFix needs review. Check the report and repository.'
+  };
+  const url=result.status==='opened'&&/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(result.url)?result.url:null;
+  await self.registration.showNotification(brand,{tag:id,body:messages[result.status]||
+    'Could not confirm this action. Open the report to check its status.',data:{id,url}});
+}
+self.addEventListener('notificationclick',event=>{
   event.notification.close();
-  const id = event.notification.data?.id;
-  const url = new URL('/', self.location.origin);
-  if(id) url.hash = 'report=' + encodeURIComponent(id);
-  event.waitUntil(self.clients.openWindow(url.href));
+  const {id,ticket,url}=event.notification.data||{};
+  if(ticket&&['yes','no'].includes(event.action)){
+    event.waitUntil(respond(id,ticket,event.action));
+    return;
+  }
+  const report=new URL('/',self.location.origin);
+  if(id)report.hash='report='+encodeURIComponent(id);
+  const destination=/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url)?url:report.href;
+  event.waitUntil(self.clients.openWindow(destination));
 });

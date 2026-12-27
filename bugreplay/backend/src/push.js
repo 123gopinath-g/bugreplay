@@ -101,8 +101,15 @@ async function sendAlert(owner,bug){
   try{
     const targets=await list(owner);
     const data={id:String(bug.id),severity:bug.severity};
-    const results=await Promise.all(targets.map(d=>deliver(d,data)));
+    const results=await Promise.all(targets.map(async d=>{
+      const action=await require('./autofix').offer(owner,bug,d._id).catch(()=>({}));
+      return deliver(d,{...data,...action});
+    }));
     if(!results.some(Boolean)) recent.delete(key);
   }catch{recent.delete(key);}
 }
-module.exports={router,sendAlert,validEndpoint};
+async function subscribed(owner,digest){
+  const {hash}=require('./autofix/github');
+  return (await list(owner)).some(d=>hash(d._id)===digest);
+}
+module.exports={router,sendAlert,validEndpoint,subscribed};

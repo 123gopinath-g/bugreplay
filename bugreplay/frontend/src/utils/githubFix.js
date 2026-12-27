@@ -14,7 +14,7 @@ function sha(value){
 
 // Use a dedicated client. Never attach the dashboard JWT or forward a redirect.
 function client(repo,token){
-  if(!/^github_pat_[a-zA-Z0-9_]{20,}$/.test(token))throw Error('Use a fine-grained GitHub token for this repository.');
+  if(!/^github_pat_[a-zA-Z0-9_]{20,}$/.test(token) && !(typeof window==='undefined' && /^ghu_[a-zA-Z0-9_]+$/.test(token)))throw Error('Use a fine-grained GitHub token for this repository.');
   return async (path,body)=>{
     let response;
     try{
@@ -41,7 +41,7 @@ async function revision(api,repo){
     throw Error('Check that the repository is active and has a default branch.');
   const base=info.default_branch;
   const ref=await api('/git/ref/heads/'+base.split('/').map(encodeURIComponent).join('/'));
-  return {base,head:sha(ref.object?.sha)};
+  return {base,head:sha(ref.object?.sha),repoId:info.id};
 }
 function safePath(path){
   return path.length<512 && path.split('/').every(part=>/^[a-zA-Z0-9_-][a-zA-Z0-9_. -]*$/.test(part));
@@ -54,7 +54,7 @@ export async function previewGitHub({bug,repo:input,path='',token}){
   if(path&&(!safePath(path)||path.split('/').pop()!==s.file))
     throw Error('Enter the exact repository path ending in '+s.file+'.');
   const api=client(repo,token);
-  const {base,head}=await revision(api,repo);
+  const {base,head,repoId}=await revision(api,repo);
   const tree=sha((await api('/git/commits/'+head)).tree?.sha);
   const nodes=await api('/git/trees/'+tree+'?recursive=1');
   const matches=nodes.tree.filter(n=>n.type==='blob'&&['100644','100755'].includes(n.mode)
@@ -72,7 +72,7 @@ export async function previewGitHub({bug,repo:input,path='',token}){
     text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
   }catch{throw Error('Choose a UTF-8 source file.');}
   const patch=propose(bug,s.file,text);
-  return Object.freeze({...patch,repo,base,head,tree,path:file.path,mode:file.mode,line:s.line,
+  return Object.freeze({...patch,repo,repoId,base,head,tree,path:file.path,mode:file.mode,line:s.line,
     branch:'bugreplay/guard-'+crypto.randomUUID()});
 }
 
@@ -81,7 +81,7 @@ export async function publishGitHub(plan,token){
   const {repo,head,base,tree,path,branch,mode,fixed}=plan;
   const api=client(repository(repo),token);
   const latest=await revision(api,repo);
-  if(latest.head!==head||latest.base!==base)throw Error('The default branch changed. Cancel and preview the latest source.');
+  if(latest.repoId!==plan.repoId||latest.head!==head||latest.base!==base)throw Error('The default branch changed. Cancel and preview the latest source.');
   if(!/^bugreplay\/guard-[a-f0-9-]{36}$/.test(branch)||branch===base||!safePath(path))
     throw Error('Invalid destination. Preview again.');
   const changed=await api('/git/trees',{base_tree:tree,tree:[{path,mode,type:'blob',content:fixed}]});

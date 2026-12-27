@@ -12,6 +12,7 @@ WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY backend/src src
+COPY frontend/src/utils/guardFix.js frontend/src/utils/githubFix.js frontend/package.json ./src/shared/
 COPY sdk/bugreplay.js /app/sdk/bugreplay.js
 COPY --from=web /work/dist /app/frontend/dist
 ENV NODE_ENV=production PORT=4000
