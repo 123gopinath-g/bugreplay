@@ -359,7 +359,8 @@ function Dashboard() {
           )}
 
           {view === 'sdk' && (
-            <ExtensionGuideView activeProject={activeProject} notify={notify} />
+            <ExtensionGuideView activeProject={activeProject} notify={notify}
+              onOrigin={(id,sdkOrigin)=>setProjects(list=>list.map(p=>p.id===id?{...p,sdkOrigin}:p))} />
           )}
 
           {view === 'settings' && (
@@ -373,7 +374,7 @@ function Dashboard() {
           onClose={() => setShowNewProject(false)}
           onCreated={(proj) => {
             setProjects((prev) => [...prev, proj]);
-            setActiveProjectId(proj.id);setView('dashboard');setSidebarOpen(false);
+            setActiveProjectId(proj.id);setView('sdk');setSidebarOpen(false);
           }}
           notify={notify}
         />

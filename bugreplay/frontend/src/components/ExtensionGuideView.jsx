@@ -1,24 +1,13 @@
+import SiteSetup from './SiteSetup';
 import {API_BASE} from '../api/client';
 import React, { useState } from 'react';
 import { Copy, Check, Chrome, Code2, Smartphone } from 'lucide-react';
 
-export default function ExtensionGuideView({ activeProject, notify }) {
+export default function ExtensionGuideView({ activeProject, notify, onOrigin }) {
   const [copiedKey, setCopiedKey] = useState(false);
-  const [copiedSnippet, setCopiedSnippet] = useState(false);
 
   const apiKey = activeProject?.apiKey || '';
   const api = new URL(API_BASE==='/api' && import.meta.env.DEV?'http://localhost:4000/api':API_BASE, window.location.origin);
-  const snippet = !apiKey ? 'Create a project first.' : `<script src="${api.origin}/sdk/bugreplay.js"></script>
-<script>
-  BugReplay.init({
-    endpoint: '${api.href.replace(/\/$/, '')}/bugs/ingest',
-    apiKey: '${apiKey}',
-    consentGranted: false
-  });
-  // After opt-in call BugReplay.setConsent(true).
-  // On withdrawal call BugReplay.setConsent(false).
-</script>`;
-
   async function copy(text, setter, label) {
     try {
       await navigator.clipboard.writeText(text);
@@ -39,11 +28,12 @@ export default function ExtensionGuideView({ activeProject, notify }) {
         </div>
       </div>
 
+      {apiKey?<SiteSetup key={activeProject.id} project={activeProject} base={api} onOrigin={onOrigin}/>:<p>Create a project to get your website snippet.</p>}
       <div className="grid-2" style={{ marginBottom: 16 }}>
         <div className="card card-pad">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
             <Code2 size={18} color="var(--accent)" />
-            <h2 style={{ margin: 0, fontSize: 16 }}>Web Capture SDK</h2>
+            <h2 style={{ margin: 0, fontSize: 16 }}>Developer tools</h2>
           </div>
 
           {apiKey&&<a className="btn btn-primary" target="_blank" rel="noreferrer" href={api.origin+'/check.html#'+encodeURIComponent(apiKey)}>Open checkout test ↗</a>}
@@ -51,7 +41,7 @@ export default function ExtensionGuideView({ activeProject, notify }) {
           <p>To name a safe action in replay, add <code>data-br-action="Buy now"</code> to the button. Other supported labels include Save, Sign in, Continue, Calculate total, Load catalog, Submit order and Apply coupon.</p>
           <p>Optional SDK setting <code>{'publicPaths: ["/orders"]'}</code> shows an approved same-origin route on failed requests. Only list public paths without personal data. Query strings stay hidden.</p>
           <div className="field-group">
-            <label className="field-label">Active Project API Key</label>
+            <label className="field-label">Public project key for reporting</label>
             <div style={{ display: 'flex', gap: 8 }}>
               <input className="input mono" readOnly value={apiKey} />
               <button type="button" className="btn" onClick={() => copy(apiKey, setCopiedKey, 'API key')}>
@@ -60,16 +50,6 @@ export default function ExtensionGuideView({ activeProject, notify }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span className="field-label" style={{ marginBottom: 0 }}>Embed Snippet</span>
-            <button type="button" className="btn btn-sm" onClick={() => copy(snippet, setCopiedSnippet, 'SDK snippet')}>
-              {copiedSnippet ? <Check size={13} /> : <Copy size={13} />} Copy
-            </button>
-          </div>
-          <pre className="code-block">{snippet}</pre>
-          <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10, marginBottom: 0 }}>
-            Test standalone by opening <code className="mono">sdk/demo.html</code> with VS Code Live Server.
-          </p>
         </div>
 
         <div className="card card-pad">

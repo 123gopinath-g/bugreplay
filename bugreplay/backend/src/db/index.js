@@ -144,6 +144,15 @@ const db = {
       if (mode === 'mongo') return serializeDoc(await Project.findById(id).catch(() => null));
       return localStore.data.projects.find((p) => p.id === id) || null;
     },
+    async setSdkOrigin(id,ownerId,sdkOrigin) {
+      if (mode === 'mongo') return serializeDoc(await Project.findOneAndUpdate(
+        {_id:id,ownerId}, {$set:{sdkOrigin}}, {new:true}));
+      const project=localStore.data.projects.find(p=>p.id===id && p.ownerId===ownerId);
+      if(!project)return null;
+      project.sdkOrigin=sdkOrigin;
+      localStore.save();
+      return project;
+    },
     async findByApiKey(apiKey) {
       if (mode === 'mongo') return serializeDoc(await Project.findOne({ apiKey }));
       return localStore.data.projects.find((p) => p.apiKey === apiKey) || null;

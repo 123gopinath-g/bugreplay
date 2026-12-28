@@ -44,6 +44,26 @@ router.post('/', requireAuth, async (req, res) => {
   });
 });
 
+// Store an exact browser origin only. No requests are made to the supplied URL.
+router.put('/:id/sdk-origin',requireAuth,async(req,res,next)=>{
+  try {
+    const project=await db.projects.findById(req.params.id);
+    if(!project || project.ownerId!==req.user.id)return res.sendStatus(404);
+    const value=req.body?.origin;
+    if(typeof value!=='string'||value.length>512)return res.sendStatus(400);
+    if(value!==''){
+      let url;
+      try{url=new URL(value);}catch{return res.sendStatus(400);}
+      const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+      if(url.origin!==value || url.hostname.includes('*') ||
+        !(url.protocol==='https:' || (local && url.protocol==='http:')))return res.sendStatus(400);
+    }
+    const saved=await db.projects.setSdkOrigin(project.id,req.user.id,value);
+    if(!saved)return res.sendStatus(404);
+    return res.json({origin:saved.sdkOrigin});
+  } catch(error){next(error);}
+});
+
 router.delete('/:id', requireAuth, async (req, res) => {
   const project = await db.projects.findById(req.params.id);
   if (project?.ownerId !== req.user.id) return res.sendStatus(404);

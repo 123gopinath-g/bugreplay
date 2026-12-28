@@ -137,6 +137,18 @@
       return result;
     }catch{return [];}
   }
+  // Explicit setup check without SDK interactions, page session or environment fields.
+  async function checkConnection(){
+    if(!config || !/\/bugs\/ingest\/[^/]+$/.test(new URL(config.endpoint).pathname))return false;
+    try{
+      const result=await send(config.endpoint,{
+        method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',
+        headers:{'Content-Type':'application/json','x-bugreplay-key':config.apiKey},
+        body:JSON.stringify({connectionCheck:true})
+      });
+      return result.ok && (await result.json()).connected===true;
+    }catch{return false;}
+  }
   function init(options = {}) {
     if (!options.apiKey || !options.endpoint) throw new Error('Project key and endpoint required');
     const first = !config;
@@ -145,6 +157,12 @@
         typeof path==='string'&&/^\/[a-z-]+(?:\/[a-z-]+)*$/.test(path)&&path.length<=80)),
       endpoint:new URL(options.endpoint,w.location.href).href};
     setConsent(options.consentGranted);
+    if(options.setupCheck===true && w.location.hash==='#bugreplay-check' &&
+        w.confirm('Check this site’s BugReplay connection? This sends a setup request without recording a report.')){
+      checkConnection().then(ok=>w.alert(ok?
+        'BugReplay connected. No report was created.':
+        'Connection failed. Check the saved website, project key and network access.'));
+    }
     if (!first) return;
     w.addEventListener('click', e => {
       if (!active) return;
@@ -178,5 +196,5 @@
       return response;
     };
   }
-  w.BugReplay = {init,setConsent,report};
+  w.BugReplay = {init,setConsent,report,checkConnection};
 })(window);

@@ -17,8 +17,8 @@ app.use((req,res,next)=>{
   next();
 });
 
-app.use(
-  cors({
+// Do not grant dashboard CORS or credential access to customer websites.
+const dashboardCors=cors({
     origin: (origin, cb) => {
       if (!origin || config.corsOrigins.includes(origin) || (!config.production && (origin === 'http://localhost' || origin.startsWith('chrome-extension://')))) {
         return cb(null, true);
@@ -26,8 +26,9 @@ app.use(
       return cb(null, false);
     },
     credentials: true,
-  })
-);
+  });
+app.use((req,res,next)=>/^\/api\/bugs\/ingest\/[^/]+\/?$/i.test(req.path)
+  ? next() : dashboardCors(req,res,next));
 
 const {rateLimit}=require('express-rate-limit');
 app.use(['/api/auth/login','/api/auth/register'],rateLimit({limit:30,windowMs:900000}));
