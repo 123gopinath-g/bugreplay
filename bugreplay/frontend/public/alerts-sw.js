@@ -12,6 +12,7 @@ self.addEventListener('push',event=>{
       (severity?'New '+severity+' priority report.':'New report.')+' Tap to view the diagnosis.',
     tag:id||'alert-test',data:{id,ticket}
   };
+  if(!data.test && typeof data.impact==='string')options.body=data.impact+options.body;
   if(buttons)options.actions=[{action:'yes',title:'Yes, open PR'},{action:'no',title:'No'}];
   event.waitUntil(self.registration.showNotification(brand,options));
 });

@@ -93,7 +93,7 @@ router.post('/test',rateLimit({limit:5,windowMs:60000,keyGenerator:req=>req.user
 
 const recent=new Map();
 const rank={low:1,medium:2,high:3};
-async function sendAlert(owner,bug){
+async function sendAlert(owner,bug,project){
   const key=JSON.stringify([owner,bug.projectId,bug.fingerprint||bug.id]);
   const now=Date.now();
   const prior=recent.get(key);
@@ -111,6 +111,10 @@ async function sendAlert(owner,bug){
   try{
     const targets=await list(owner);
     const data={id:String(bug.id),severity:bug.severity};
+    if(targets.length && project?.ownerId===owner && project.id===bug.projectId){
+      const impact=await require('./utils/impact').alertImpact(db,project,bug).catch(()=>null);
+      if(impact)data.impact=impact;
+    }
     const results=await Promise.all(targets.map(async d=>{
       const action=await require('./autofix').offer(owner,bug,d._id).catch(()=>({}));
       return deliver(d,{...data,...action});

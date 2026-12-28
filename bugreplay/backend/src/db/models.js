@@ -21,6 +21,7 @@ const projectSchema = new mongoose.Schema(
     slug: { type: String, required: true, unique: true },
     apiKey: { type: String, required: true, unique: true },
     environment: { type: String, default: 'production' },
+    impactRules: { type: mongoose.Schema.Types.Mixed, default: {} },
     sdkOrigin: { type: String, default: '' },
     repoUrl: { type: String, default: '' },
     ownerId: { type: String, required: true },

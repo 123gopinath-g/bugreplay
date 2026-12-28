@@ -1,8 +1,9 @@
+import {Impact} from './Impact';
 import React from 'react';
 import { Layers, ArrowRight, Globe, AlertTriangle } from 'lucide-react';
 import { formatRelativeTime } from '../utils/captureSdk';
 
-export default function ClustersView({ clusters, onSelectBug }) {
+export default function ClustersView({ clusters, onSelectBug, saveImpact }) {
   const [onlyRepeats,setOnlyRepeats] = React.useState(false);
   const repeated = clusters.filter(group=>group.count>1);
   const visible = onlyRepeats ? repeated : clusters;
@@ -66,6 +67,7 @@ export default function ClustersView({ clusters, onSelectBug }) {
                   <span>First seen {formatRelativeTime(cluster.firstSeen)}</span>
                   <span>Latest: {formatRelativeTime(cluster.lastSeen)}</span>
                 </div>
+                {cluster.impact && <Impact cluster={cluster} save={saveImpact}/>}
                 {cluster.count>1 && <details style={{marginTop:12}}>
                   <summary style={{cursor:'pointer'}}>View all {cluster.count} reports</summary>
                   <div style={{display:'flex',gap:6,flexWrap:'wrap',maxHeight:180,overflow:'auto',marginTop:8}}>

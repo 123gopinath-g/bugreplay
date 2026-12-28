@@ -144,6 +144,21 @@ const db = {
       if (mode === 'mongo') return serializeDoc(await Project.findById(id).catch(() => null));
       return localStore.data.projects.find((p) => p.id === id) || null;
     },
+    async setImpact(id,ownerId,fp,rule) {
+      if(!/^cls_[a-f0-9]{10}$/.test(fp))throw Error('Invalid cluster');
+      const path='impactRules.'+fp;
+      if(mode==='mongo'){
+        const change=rule?{$set:{[path]:rule}}:{$unset:{[path]:1}};
+        return !!(await Project.findOneAndUpdate({_id:id,ownerId},change));
+      }
+      const project=localStore.data.projects.find(p=>p.id===id&&p.ownerId===ownerId);
+      if(!project)return false;
+      project.impactRules ||= {};
+      if(rule)project.impactRules[fp]=rule;
+      else delete project.impactRules[fp];
+      localStore.save();
+      return true;
+    },
     async setSdkOrigin(id,ownerId,sdkOrigin) {
       if (mode === 'mongo') return serializeDoc(await Project.findOneAndUpdate(
         {_id:id,ownerId}, {$set:{sdkOrigin}}, {new:true}));
@@ -225,6 +240,11 @@ const db = {
         return serializeDoc(await BugReport.findOne({ code: id }));
       }
       return localStore.data.bugs.find((b) => b.id === id || b.code === id) || null;
+    },
+    async impactRows(projectId,since) {
+      if(mode==='mongo')return BugReport.find({projectId,createdAt:{$gt:new Date(since)},sessionDigest:{$exists:true}})
+        .select('sessionDigest createdAt fingerprint failedRequest title errorMessage page source').lean();
+      return localStore.data.bugs.filter(b=>b.projectId===projectId&&new Date(b.createdAt).getTime()>since);
     },
     async nextCode() {
       const all = await this.findAll();

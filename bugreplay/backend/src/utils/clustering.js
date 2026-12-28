@@ -1,3 +1,4 @@
+const {recent,estimate,practice}=require('./impact');
 const crypto = require('crypto');
 
 /**
@@ -44,7 +45,7 @@ function currentFingerprint(bug) {
   return bug.fingerprint && !bug.failedRequest ? bug.fingerprint : computeFingerprint(bug).fingerprint;
 }
 
-function groupBugsIntoClusters(bugs) {
+function groupBugsIntoClusters(bugs, rules=new Map(), now=Date.now()) {
   const map = new Map();
 
   for (const bug of bugs) {
@@ -54,6 +55,9 @@ function groupBugsIntoClusters(bugs) {
       map.set(key, {
         projectId: bug.projectId,
         sessions: new Set(),
+        recentSessions: new Set(),
+        unknown24h: 0,
+        practice: practice(bug.page),
         untrackedCount: 0,
         fingerprint: fp,
         title: bug.title,
@@ -75,6 +79,10 @@ function groupBugsIntoClusters(bugs) {
     const cluster = map.get(key);
     if (bug.sessionDigest) cluster.sessions.add(bug.sessionDigest);
     else cluster.untrackedCount++;
+    if(recent(bug,now)){
+      if(bug.sessionDigest)cluster.recentSessions.add(bug.sessionDigest);
+      else cluster.unknown24h++;
+    }
     cluster.count += 1;
     const closed = bug.status === 'resolved' || bug.status === 'verified';
     const higher = bug.severity === 'high' || (bug.severity === 'medium' && cluster.severity === 'low');
@@ -102,12 +110,16 @@ function groupBugsIntoClusters(bugs) {
   }
 
   return Array.from(map.values())
-    .map(({sessions,...c}) => ({
-      ...c,
-      pageSessions: sessions.size,
-      affectedBrowsers: Array.from(c.affectedBrowsers),
-      affectedPages: Array.from(c.affectedPages),
-    }))
+    .map(({sessions,recentSessions,...c}) => {
+      const rule=rules.get(c.projectId)?.[c.fingerprint]||null;
+      return {
+        impact:{rule,sessions:recentSessions.size,amount:estimate(rule,recentSessions.size)},
+        ...c,
+        pageSessions: sessions.size,
+        affectedBrowsers: Array.from(c.affectedBrowsers),
+        affectedPages: Array.from(c.affectedPages),
+      };
+    })
     .sort((a, b) => b.unresolvedCount - a.unresolvedCount || b.count - a.count);
 }
 
