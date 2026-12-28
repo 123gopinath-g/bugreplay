@@ -1,3 +1,4 @@
+import {checkGuard} from './guardChecks.js';
 import {parse} from 'acorn';
 import {parse as html} from 'parse5';
 
@@ -39,23 +40,26 @@ function read(code,module){
 
 // Reject ambiguous bindings rather than assuming JSON, SyntaxError or window
 // are browser globals. Only accept a local name as the sole parse argument.
-function jsonInput(program,fn,call){
+function jsonInput(call){
   const parser=call?.callee;
   const input=call?.arguments?.[0];
   if(call?.type!=='CallExpression'||call.optional||parser.type!=='MemberExpression'||
     parser.optional||parser.computed||parser.object.name!=='JSON'||parser.property.name!=='parse'||
     call.arguments.length!==1||input?.type!=='Identifier')throw Error(mismatch);
-  const reserved=new Set(['JSON','SyntaxError','window']);
+  return input.name;
+}
+
+function checkBindings(program,fn,json){
+  const reserved=new Set(json?['JSON','SyntaxError','window']:['window']);
   for(const item of [...program.body,...fn.body.body]){
     const node=item.declaration||item;
     const names=node.type==='VariableDeclaration'?node.declarations.map(d=>d.id):
       node.type==='ImportDeclaration'?node.specifiers.map(s=>s.local):node.id?[node.id]:[];
     if(names.some(id=>id.type!=='Identifier'||reserved.has(id.name)))throw Error(mismatch);
   }
-  if(fn.params.some(p=>p.type!=='Identifier'||reserved.has(p.name))||
+  if(reserved.has(fn.id.name)||fn.params.some(p=>p.type!=='Identifier'||reserved.has(p.name))||
     fn.body.body.some(n=>!['VariableDeclaration','ReturnStatement','EmptyStatement'].includes(n.type)&&!n.directive))
     throw Error(mismatch);
-  return input.name;
 }
 
 // Only modify a direct return inside one top-level named function.
@@ -78,7 +82,8 @@ export function propose(bug,name,text){
   if(!json&&(m?.type!=='MemberExpression'||m.computed||m.object.type!=='Identifier'||
      m.property.type!=='Identifier'||m.property.name!==s.property||
      (s.variable&&s.variable!==m.object.name)))throw Error(mismatch);
-  const obj=json?jsonInput(program,fn,m):m.object.name;
+  checkBindings(program,fn,json);
+  const obj=json?jsonInput(m):m.object.name;
   const bound=fn.params.some(p=>p.type==='Identifier'&&p.name===obj)||
     fn.body.body.some(n=>n.type==='VariableDeclaration'&&n.end<=stmt.start&&
       n.declarations.some(d=>d.id.type==='Identifier'&&d.id.name===obj));
@@ -87,6 +92,9 @@ export function propose(bug,name,text){
   const indent=text.slice(text.lastIndexOf('\n',at-1)+1,at);
   if(!/^[ \t]*$/.test(indent))throw Error(mismatch);
   const nl=text.includes('\r\n')?'\r\n':'\n';
+  function checked(patch){
+    return {...patch,checks:checkGuard(patch,s.property)};
+  }
   if(json){
     const before=code.slice(stmt.start,stmt.end);
     const lines=['try {','  '+before,'} catch (error) {',
@@ -94,14 +102,14 @@ export function propose(bug,name,text){
       '  window.alert("Invalid data. Please try again.");','  return;','}'];
     const replacement=lines.join(nl+indent);
     read(code.slice(0,stmt.start)+replacement+code.slice(stmt.end),module);
-    return {kind:'json',before,after:lines.join('\n'),obj,
-      fixed:text.slice(0,at)+replacement+text.slice(start+stmt.end)};
+    return checked({kind:'json',before,after:lines.join('\n'),obj,
+      fixed:text.slice(0,at)+replacement+text.slice(start+stmt.end)});
   }
   const add=['if ('+obj+' == null) {','  window.alert("Data unavailable. Please try again.");','  return;','}'];
   const insertion=add.join(nl+indent)+nl+indent;
   read(code.slice(0,stmt.start)+insertion+code.slice(stmt.start),module);
   const before=code.slice(stmt.start,stmt.end);
-  return {before,after:[...add,before].join('\n'),fixed:text.slice(0,at)+insertion+text.slice(at),obj};
+  return checked({before,after:[...add,before].join('\n'),fixed:text.slice(0,at)+insertion+text.slice(at),obj});
 }
 
 export const example='function checkout(product) {\n  return product.price;\n}\n';

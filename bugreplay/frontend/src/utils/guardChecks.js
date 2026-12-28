@@ -1,0 +1,95 @@
+import {parse} from 'acorn';
+
+// Interpret only the operations emitted by the two browser guards. No eval,
+// dynamic imports, source-defined callbacks, network or access to real globals.
+function expect(value) {
+  if (!value) throw Error('Guard checks failed. Review this change manually.');
+}
+
+function statements(text) {
+  return parse(text, {ecmaVersion:'latest', allowReturnOutsideFunction:true}).body;
+}
+
+const named = (node, name) => node?.type === 'Identifier' && node.name === name;
+const method = (node, object, name) => node?.type === 'MemberExpression' &&
+  !node.computed && !node.optional && named(node.object,object) && named(node.property,name);
+
+function operation(stmt, json, input, key) {
+  expect(stmt?.type === 'ReturnStatement');
+  const expr = stmt.argument;
+  if (!json) {
+    expect(method(expr,input,key));
+    // The key is a data property on a synthetic null-prototype object.
+    return value => value[key];
+  }
+  expect(expr?.type === 'CallExpression' && !expr.optional && method(expr.callee,'JSON','parse')
+    && expr.arguments.length === 1 && named(expr.arguments[0],input));
+  return value => JSON.parse(value);
+}
+
+function fallback(body) {
+  const call = body[0]?.expression;
+  expect(body.length === 2 && body[0].type === 'ExpressionStatement' &&
+    call?.type === 'CallExpression' && !call.optional && method(call.callee,'window','alert') &&
+    call.arguments.length === 1 && call.arguments[0].type === 'Literal' &&
+    typeof call.arguments[0].value === 'string' && call.arguments[0].value.trim() &&
+    body[1].type === 'ReturnStatement' && body[1].argument === null);
+  return alerts => { alerts.push(call.arguments[0].value); };
+}
+
+function guarded(body, json, input, key) {
+  const first = body[0];
+  if (!json) {
+    const test = first?.test;
+    expect(body.length === 2 && first.type === 'IfStatement' && !first.alternate &&
+      test.type === 'BinaryExpression' && test.operator === '==' && named(test.left,input) &&
+      test.right.type === 'Literal' && test.right.value === null && first.consequent.type === 'BlockStatement');
+    const stop = fallback(first.consequent.body);
+    const read = operation(body[1],false,input,key);
+    return (value,alerts) => value == null ? stop(alerts) : read(value);
+  }
+  expect(body.length === 1 && first.type === 'TryStatement' && !first.finalizer &&
+    first.block.body.length === 1 && named(first.handler?.param,'error'));
+  const read = operation(first.block.body[0],true,input,key);
+  const [condition,...rest] = first.handler.body.body;
+  const test = condition?.test;
+  expect(condition?.type === 'IfStatement' && !condition.alternate &&
+    test.type === 'UnaryExpression' && test.operator === '!' &&
+    test.argument.type === 'BinaryExpression' && test.argument.operator === 'instanceof' &&
+    named(test.argument.left,'error') && named(test.argument.right,'SyntaxError') &&
+    condition.consequent.type === 'ThrowStatement' && named(condition.consequent.argument,'error'));
+  const stop = fallback(rest);
+  return (value,alerts) => {
+    try { return read(value); }
+    catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return stop(alerts);
+    }
+  };
+}
+
+export function checkGuard({before,after,obj,kind}, key) {
+  const json = kind === 'json';
+  const original = statements(before);
+  expect(original.length === 1);
+  const prior = operation(original[0],json,obj,key);
+  const next = guarded(statements(after),json,obj,key);
+  const invalid = json ? ['{"items":','[1,]','<html>'] : [null,undefined];
+  const valid = json ? ['0','false','null','""','[]','{"items":[1]}'] :
+    [0,false,'',125].map(value => ({__proto__:null,[key]:value}));
+  for (const input of invalid) {
+    let reproduced = false;
+    try { prior(input); } catch (e) { reproduced = e instanceof (json ? SyntaxError : TypeError); }
+    const alerts = [];
+    expect(reproduced && next(input,alerts) === undefined && alerts.length === 1);
+  }
+  for (const input of valid) {
+    const alerts = [];
+    expect(JSON.stringify(next(input,alerts)) === JSON.stringify(prior(input)) && !alerts.length);
+  }
+  return Object.freeze({
+    total:invalid.length + valid.length,
+    recovered:json ? 'Truncated JSON, trailing comma and HTML' : 'Null and undefined inputs',
+    preserved:json ? 'Zero, false, null, empty string, array and object' : 'Zero, false, empty string and positive number'
+  });
+}

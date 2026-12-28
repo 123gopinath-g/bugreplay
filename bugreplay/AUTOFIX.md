@@ -22,6 +22,12 @@
 3. For 123gopinath-g/bugreplay choose **Practice missing data** or **Practice invalid JSON**. This ingests one simulated report, counts toward quota and can trigger Gemini. It targets the isolated example file. Choose Yes to open a real pull request and close it without merging. The accuracy lab is intentionally excluded from one-click changes in this repository.
 4. Supported notifications offer Yes and No. Clicking the notification body opens the report for review. If a browser hides the buttons, use the report page. A Yes can trigger repository workflows. Review the diff and run your own tests before merging.
 
+## Before and after checks
+
+Local previews and GitHub proposals check the syntax of the modified script and simulate the extracted return statement and guard. Missing-data checks use null, undefined and four valid property values. JSON checks use three malformed inputs and six valid inputs. Each failure must reproduce before the change and stop with exactly one simulated alert afterward. Successful results must remain unchanged without alerts.
+
+The checker recognizes only the two supported statement patterns. It never executes repository code. A failed check blocks the proposal. A passing score covers those samples only. It cannot prove that the caller handles undefined, the data producer was corrected or the application works. Run the project tests before merging. Practice pull requests should be closed without merging.
+
 ## Boundaries
 
 - This supports simple null or undefined property reads and single-argument `return JSON.parse(text)` calls in direct returns in supported JavaScript and inline HTML. AutoFix uses a deterministic syntax-checked guard. It does not execute the repository, inject model output, repair missing upstream data, merge or deploy.

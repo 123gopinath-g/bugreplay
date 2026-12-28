@@ -1,3 +1,4 @@
+import GuardResults from './GuardResults';
 import QuickFix from './QuickFix';
 import GitHubFix from './GitHubFix';
 import React,{useRef,useState} from 'react';
@@ -46,7 +47,8 @@ export default function AutoFix({bug,defaultRepo}){
       <strong>Before</strong><pre className="code-block">{plan.before}</pre>
       <strong>After</strong><pre className="code-block">{plan.after}</pre>
       {json?<p>Malformed JSON will show an alert and return undefined. Check that the caller stops safely and investigate the data source.</p>:<p>Missing {plan.obj} data will show an alert and return undefined. Check the caller stops safely. This does not restore missing data.</p>}
-      <p>Syntax checked. Your original file stays unchanged.</p>
+      <GuardResults checks={plan.checks}/>
+      <p>Your original file stays unchanged.</p>
       <div style={btn}>
         <button className="btn btn-primary" onClick={approve}>Approve &amp; download copy</button>
         <button className="btn" onClick={()=>{setPlan(null);setNote('');}}>Cancel</button>

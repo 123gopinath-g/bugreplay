@@ -47,6 +47,7 @@ function safePath(path){
   return path.length<512 && path.split('/').every(part=>/^[a-zA-Z0-9_-][a-zA-Z0-9_. -]*$/.test(part));
 }
 
+const checkedPlans=new WeakSet();
 export async function previewGitHub({bug,repo:input,path='',token}){
   const repo=repository(input), s=target(bug);
   if(!s)throw Error('Unsupported report.');
@@ -72,13 +73,17 @@ export async function previewGitHub({bug,repo:input,path='',token}){
     text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
   }catch{throw Error('Choose a UTF-8 source file.');}
   const patch=propose(bug,s.file,text);
-  return Object.freeze({...patch,repo,repoId,base,head,tree,path:file.path,mode:file.mode,line:s.line,
+  const plan=Object.freeze({...patch,repo,repoId,base,head,tree,path:file.path,mode:file.mode,line:s.line,
     branch:'bugreplay/guard-'+crypto.randomUUID()});
+  checkedPlans.add(plan);
+  return plan;
 }
 
 // Only accept a plan created by the preview UI. No merge, update-ref or delete operation.
 export async function publishGitHub(plan,token){
   const {repo,head,base,tree,path,branch,mode,fixed}=plan;
+  if(!checkedPlans.has(plan))throw Error('Preview and check the change again.');
+  const checks=plan.checks;
   const api=client(repository(repo),token);
   const latest=await revision(api,repo);
   if(latest.repoId!==plan.repoId||latest.head!==head||latest.base!==base)throw Error('The default branch changed. Cancel and preview the latest source.');
@@ -97,8 +102,12 @@ export async function publishGitHub(plan,token){
   }
   try{
     const pr=await api('/pulls',{head:branch,base,title,
-      body:json?'Catches a JSON syntax error, alerts the user and returns undefined. Check the caller stops safely. Test malformed and valid JSON before merging. The data source still needs review. Syntax checked only.':
-        'Adds an early return and a browser alert for missing data. Review the caller and test missing, zero and valid values before merging. Syntax checked only.'});
+      body:(json?'Catches a JSON syntax error, alerts the user and returns undefined. Check the caller stops safely. Test malformed and valid JSON before merging. The data source still needs review.':
+        'Adds an early return and a browser alert for missing data. Review the caller and test missing, zero and valid values before merging.')+
+        '\n\n### Sample checks passed ('+checks.total+'/'+checks.total+')'+
+        '\n- '+checks.recovered+' reproduced the error before the edit and now trigger a single alert and early return.'+
+        '\n- '+checks.preserved+' returned unchanged without alerts.'+
+        '\n\nOnly the changed statements were simulated. The application and its test suite were not run.'});
     if(!Number.isSafeInteger(pr.number)||pr.number<=0)throw Error('Check the pull request list.');
     return {url:'https://github.com/'+repo+'/pull/'+pr.number};
   }catch(error){
