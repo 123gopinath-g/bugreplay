@@ -246,6 +246,15 @@ const db = {
         .select('sessionDigest createdAt fingerprint failedRequest title errorMessage page source').lean();
       return localStore.data.bugs.filter(b=>b.projectId===projectId&&new Date(b.createdAt).getTime()>since);
     },
+    async regressionHistory({projectId,fingerprint,failedRequest}) {
+      // Include older HTTP reports whose fingerprint is recomputed on read.
+      const candidates=[{fingerprint},{fingerprint:null}];
+      if (failedRequest) candidates.push({'failedRequest.status':failedRequest.status});
+      if (mode === 'mongo') return (await BugReport.find({projectId,$or:candidates})
+        .select('projectId fingerprint title errorMessage page source failedRequest.method failedRequest.url failedRequest.status status regressionOf closedAt updatedAt createdAt')
+        .lean()).map(serializeDoc);
+      return localStore.data.bugs.filter(b=>b.projectId===projectId);
+    },
     async nextCode() {
       const all = await this.findAll();
       let max = lastIssuedCode;

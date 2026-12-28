@@ -93,14 +93,16 @@ router.post('/test',rateLimit({limit:5,windowMs:60000,keyGenerator:req=>req.user
 
 const recent=new Map();
 const rank={low:1,medium:2,high:3};
-async function sendAlert(owner,bug,project){
+async function sendAlert(owner,bug,project,returned=false){
   const key=JSON.stringify([owner,bug.projectId,bug.fingerprint||bug.id]);
   const now=Date.now();
   const prior=recent.get(key);
   const level=rank[bug.severity]||rank.medium;
-  if(prior?.until>now && prior.level>=level)return;
+  // A newly closed group can return inside the previous alert window.
+  const regression=Boolean(returned && bug.regressionOf && prior?.episode!==bug.regressionOf);
+  if(!regression && prior?.until>now && prior.level>=level)return;
   if(!prior && recent.size>=4096) recent.delete(recent.keys().next().value);
-  const entry={level,until:now+300000};
+  const entry={level,until:now+300000,episode:bug.regressionOf};
   recent.set(key,entry);
   // A failed older delivery must not clear a newer escalation.
   function retry(){
@@ -111,6 +113,7 @@ async function sendAlert(owner,bug,project){
   try{
     const targets=await list(owner);
     const data={id:String(bug.id),severity:bug.severity};
+    if(regression)data.regression=true;
     if(targets.length && project?.ownerId===owner && project.id===bug.projectId){
       const impact=await require('./utils/impact').alertImpact(db,project,bug).catch(()=>null);
       if(impact)data.impact=impact;

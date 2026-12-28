@@ -13,6 +13,7 @@ self.addEventListener('push',event=>{
     tag:id||'alert-test',data:{id,ticket}
   };
   if(!data.test && typeof data.impact==='string')options.body=data.impact+options.body;
+  if(!data.test && data.regression===true)options.body='Possible regression. A closed bug returned. '+options.body;
   if(buttons)options.actions=[{action:'yes',title:'Yes, open PR'},{action:'no',title:'No'}];
   event.waitUntil(self.registration.showNotification(brand,options));
 });

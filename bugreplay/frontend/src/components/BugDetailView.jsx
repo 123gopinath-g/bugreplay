@@ -22,7 +22,7 @@ import GitHubIssueModal from './GitHubIssueModal';
 import { bugApi } from '../api/client';
 import { formatRelativeTime } from '../utils/captureSdk';
 
-export default function BugDetailView({ autoPlay, bug, defaultRepo, onBack, onUpdated, onDeleted, notify }) {
+export default function BugDetailView({ previous, openPrevious, autoPlay, bug, defaultRepo, onBack, onUpdated, onDeleted, notify }) {
   const [currentMs, setCurrentMs] = useState(0);
   const [inspectorTab, setInspectorTab] = useState('console');
   const [analyzing, setAnalyzing] = useState(false);
@@ -134,6 +134,7 @@ export default function BugDetailView({ autoPlay, bug, defaultRepo, onBack, onUp
         </div>
       </div>
 
+      {bug.regressionOf && <RegressionHistory previous={previous} open={openPrevious}/>}
       {/* Header Card */}
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
@@ -445,4 +446,20 @@ export default function BugDetailView({ autoPlay, bug, defaultRepo, onBack, onUp
       )}
     </div>
   );
+}
+
+export function RegressionHistory({previous,open}) {
+  const diagnosis=previous?.aiDiagnosis;
+  return <section className="card card-pad" style={{marginBottom:16,overflowWrap:'anywhere'}}>
+    <span className="badge badge-high">Regression</span>
+    <h2 style={{fontSize:18}}>A previously closed error returned</h2>
+    <p>BugReplay matched the error to a closed group in this project. Review the earlier fix and repeat its verification steps to check whether the cause is the same.</p>
+    {previous ? <>
+      <strong>{previous.code} · {previous.status.replace('_',' ')}{previous.closedAt?' · Closed '+formatRelativeTime(previous.closedAt):''}</strong>
+      {diagnosis?.summary && <p><strong>Previous diagnosis</strong><br/>{diagnosis.summary}</p>}
+      {diagnosis?.suggestedFix && <p><strong>Earlier suggestion</strong><br/>{diagnosis.suggestedFix}</p>}
+      {typeof previous.verificationNotes==='string' && previous.verificationNotes && <p style={{whiteSpace:'pre-wrap'}}><strong>Verification notes</strong><br/>{previous.verificationNotes}</p>}
+      <button type="button" className="btn btn-sm" onClick={()=>open(previous.id)}>Review {previous.code} and fix history</button>
+    </> : <p>Earlier report unavailable. It may have been removed or may still be loading.</p>}
+  </section>;
 }

@@ -2,7 +2,7 @@ const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { sanitizeBugPayload } = require('../utils/privacy');
-const { currentFingerprint, sessionDigest, computeFingerprint, groupBugsIntoClusters } = require('../utils/clustering');
+const { regressionReference, currentFingerprint, sessionDigest, computeFingerprint, groupBugsIntoClusters } = require('../utils/clustering');
 const { analyzeBugWithAI } = require('../utils/aiDebugger');
 const { generatePlaywrightTest } = require('../utils/playwrightGen');
 const { createGitHubIssue, formatBugAsGitHubMarkdown } = require('../utils/github');
@@ -110,13 +110,15 @@ async function ingest(req,res){
     };
 
     rawBug.fingerprint = computeFingerprint(rawBug).fingerprint;
+    const regression=regressionReference(rawBug,await db.bugs.regressionHistory(rawBug));
+    if (regression) rawBug.regressionOf=regression.id;
     rawBug.aiDiagnosis = await analyzeBugWithAI(rawBug);
     rawBug.playwrightTest = generatePlaywrightTest(rawBug);
     rawBug.githubIssue = null;
 
     rawBug.sessionDigest = sessionDigest(project.id,rawBug.fingerprint,body.pageSession);
     const saved = await db.bugs.create(rawBug);
-    void require('../push').sendAlert(project.ownerId, saved, project);
+    void require('../push').sendAlert(project.ownerId, saved, project, regression?.first);
     refund = null;
     return res.status(201).json({ bug: { id: saved.id, code: saved.code }, masked: true });
   } catch (err) {
@@ -242,11 +244,14 @@ router.post('/', async (req, res) => {
       verificationNotes: '',
     };
     bugData.fingerprint = computeFingerprint(bugData).fingerprint;
+    const regression=regressionReference(bugData,await db.bugs.regressionHistory(bugData));
+    if (regression) bugData.regressionOf=regression.id;
     bugData.aiDiagnosis = await analyzeBugWithAI(bugData);
     bugData.playwrightTest = generatePlaywrightTest(bugData);
     bugData.githubIssue = null;
 
     const saved = await db.bugs.create(bugData);
+    if (regression?.first) void require('../push').sendAlert(req.user.id,saved,null,true);
     refund = null;
     return res.status(201).json({ bug: saved });
   } catch (err) {
@@ -260,6 +265,13 @@ router.patch('/:id', async (req, res) => {
   const patch = {};
   for (const key of allowed) {
     if (req.body?.[key] !== undefined) patch[key] = req.body[key];
+  }
+  if (patch.verificationNotes!==undefined && typeof patch.verificationNotes!=='string') return res.sendStatus(400);
+  if (patch.status!==undefined) {
+    if (!['unresolved','in_progress','resolved','verified'].includes(patch.status)) return res.sendStatus(400);
+    if (['resolved','verified'].includes(patch.status)) {
+      if (!['resolved','verified'].includes(req.ownedBug.status)) patch.closedAt=new Date().toISOString();
+    } else patch.closedAt=null;
   }
   const updated = await db.bugs.update(req.ownedBug.id, patch);
   if (!updated) return res.status(404).json({ error: 'Bug report not found.' });
