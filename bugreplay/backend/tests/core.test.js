@@ -92,3 +92,38 @@ test('password hashing verifies matching password and rejects wrong one', () => 
   assert.equal(verifyPassword('bugreplay123', hash), true);
   assert.equal(verifyPassword('wrongpass', hash), false);
 });
+
+test('100 matching occurrences retain history, separate projects and count only known page sessions',()=>{
+  const {sessionDigest}=require('../src/utils/clustering');
+  const id='c8bd29a8-c949-433f-b973-21cd83b124f8';
+  assert.equal(sessionDigest('a','x','someone@example.org'),undefined);
+  assert.notEqual(sessionDigest('a','x',id),sessionDigest('b','x',id));
+  assert.notEqual(sessionDigest('a','x',id),sessionDigest('a','y',id));
+  const bugs=Array.from({length:100},(_,i)=>({id:String(i),projectId:'a',fingerprint:'x',
+    sessionDigest:i===0?undefined:sessionDigest('a','x',i%2?id:id.replace('c8bd','f8bd')),
+    status:i===0?'resolved':'unresolved',severity:i===50?'high':'low',createdAt:new Date(i).toISOString()}));
+  const groups=groupBugsIntoClusters([...bugs,{...bugs[2],projectId:'b'}]);
+  assert.equal(groups.length,2);
+  const [first]=groups;
+  assert.equal(first.count,100);
+  assert.equal(first.unresolvedCount,99);
+  assert.equal(first.severity,'high');
+  assert.equal(first.pageSessions,2);
+  assert.equal(first.untrackedCount,1);
+  assert.equal(first.sampleBugId,'99');
+  assert.equal(first.bugIds.length,100);
+  assert.ok(!JSON.stringify(groups).includes(bugs[1].sessionDigest));
+});
+
+test('old identical fingerprints do not hide a change from HTTP 404 to 500',()=>{
+  const error=status=>({projectId:'a',fingerprint:'legacy',title:'HTTP '+status,
+    failedRequest:{method:'GET',url:'/orders',status}});
+  const groups=groupBugsIntoClusters([error(404),error(500),error(500)]);
+  assert.deepEqual(groups.map(group=>group.count),[2,1]);
+});
+
+test('a closed high-priority occurrence does not override an open low-priority one',()=>{
+  const a={fingerprint:'order',status:'verified',severity:'high'};
+  const b={fingerprint:'order',status:'unresolved',severity:'low'};
+  for(const reports of [[a,b],[b,a]])assert.equal(groupBugsIntoClusters(reports)[0].severity,'low');
+});

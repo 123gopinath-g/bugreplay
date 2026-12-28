@@ -51,6 +51,25 @@ test('web push isolates owners, groups duplicates and removes expired devices', 
   await ingest();
   assert.equal(sent.length,2);
   assert.deepEqual(sent[1].data,{id:bug.id,severity:'high'});
+  const {sendAlert}=require('../src/push');
+  const repeat=(severity,projectId=project.id)=>sendAlert(project.ownerId,
+    {projectId,id:'example',fingerprint:'repeat',severity});
+  const start=Date.now();
+  const clock=t.mock.method(Date,'now',()=>start);
+  await Promise.all(Array.from({length:100},()=>repeat('medium')));
+  assert.equal(sent.length,3);
+  await repeat('low');
+  assert.equal(sent.length,3);
+  await repeat('high');
+  await repeat('medium');
+  assert.equal(sent.length,4);
+  assert.equal(sent.at(-1).data.severity,'high');
+  await repeat('medium','second');
+  assert.equal(sent.length,5);
+  clock.mock.mockImplementation(()=>start+300001);
+  await repeat('medium');
+  assert.equal(sent.length,6);
+  clock.mock.restore();
   expired=true;
   await post('test',a,sub,502);
   assert.equal((await post('status',a,sub,200)).enabled,false);

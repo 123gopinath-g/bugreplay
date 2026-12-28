@@ -3,25 +3,36 @@ import { Layers, ArrowRight, Globe, AlertTriangle } from 'lucide-react';
 import { formatRelativeTime } from '../utils/captureSdk';
 
 export default function ClustersView({ clusters, onSelectBug }) {
+  const [onlyRepeats,setOnlyRepeats] = React.useState(false);
+  const repeated = clusters.filter(group=>group.count>1);
+  const visible = onlyRepeats ? repeated : clusters;
+  const extra = repeated.reduce((n,group)=>n+group.count-1,0);
   return (
     <div>
       <div className="page-heading">
         <div>
           <h1>Bug Clusters</h1>
-          <p>Similar errors automatically grouped by normalized message, endpoint, and route fingerprint.</p>
+          <p>Matching reports are grouped per project. For five minutes after an alert, only a higher priority triggers another alert for that group.</p>
         </div>
-        <span className="badge badge-neutral mono">{clusters.length} unique groups</span>
+        <span className="badge badge-neutral mono">{clusters.length} unique {clusters.length===1?'group':'groups'}</span>
       </div>
 
+      <div className="card card-pad" style={{marginBottom:16,display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
+        <div>
+          <strong>{extra} repeat {extra===1?'report':'reports'} across {repeated.length} {repeated.length===1?'group':'groups'}</strong>
+          <p style={{marginBottom:0,fontSize:13}}>A page session starts when the SDK gets consent and resets on reload or renewed consent. One person can have multiple sessions. Each report still counts toward usage.</p>
+        </div>
+        <label><input type="checkbox" checked={onlyRepeats} onChange={e=>setOnlyRepeats(e.target.checked)}/> Repeats only</label>
+      </div>
       <div className="card">
-        {clusters.length === 0 ? (
+        {visible.length === 0 ? (
           <div className="card-pad" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-            No error clusters found yet.
+            {onlyRepeats?'No repeated errors yet.':'No error clusters found yet.'}
           </div>
         ) : (
-          clusters.map((cluster) => (
-            <div key={cluster.fingerprint} className="cluster-card">
-              <div style={{ minWidth: 0, flex: 1 }}>
+          visible.map((cluster) => (
+            <div key={cluster.projectId+cluster.fingerprint} className="cluster-card" style={{flexWrap:'wrap'}}>
+              <div style={{ minWidth: 0, flex: '1 1 320px',overflowWrap:'anywhere' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
                   <span className="badge badge-neutral mono">{cluster.fingerprint}</span>
                   <span className={`badge badge-${cluster.severity}`}>
@@ -47,11 +58,22 @@ export default function ClustersView({ clusters, onSelectBug }) {
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Globe size={12} /> {cluster.affectedBrowsers.join(', ')}
+                    <Globe size={12} /> {cluster.affectedBrowsers.join(', ')||'Unknown browser'}
                   </span>
                   <span>Pages: {cluster.affectedPages.join(', ')}</span>
+                  <span>{cluster.pageSessions ? cluster.pageSessions+' page '+(cluster.pageSessions===1?'session':'sessions') : 'Session count unavailable'}</span>
+                  {cluster.pageSessions>0 && cluster.untrackedCount>0 && <span>{cluster.untrackedCount} {cluster.untrackedCount===1?'report':'reports'} without session data</span>}
+                  <span>First seen {formatRelativeTime(cluster.firstSeen)}</span>
                   <span>Latest: {formatRelativeTime(cluster.lastSeen)}</span>
                 </div>
+                {cluster.count>1 && <details style={{marginTop:12}}>
+                  <summary style={{cursor:'pointer'}}>View all {cluster.count} reports</summary>
+                  <div style={{display:'flex',gap:6,flexWrap:'wrap',maxHeight:180,overflow:'auto',marginTop:8}}>
+                    {cluster.bugIds.map(item=><button key={item.id} type="button" className="btn btn-sm" onClick={()=>onSelectBug(item.id)}>
+                      {item.code} · {item.status.replace('_',' ')}
+                    </button>)}
+                  </div>
+                </details>}
               </div>
 
               <button

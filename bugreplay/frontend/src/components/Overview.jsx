@@ -65,11 +65,16 @@ export default function Overview({syncState,user,project,bugs,stats,open,create,
   ({All:true,Open:!closed(b),Resolved:closed(b),Saved:saved.includes(b.id),'In progress':b.status==='in_progress'}[filter]));
  const groups=new Map();
  for(const b of matches){
-   const id=grouped && b.fingerprint ? b.fingerprint : b.id;
+   const id=grouped && b.fingerprint ? JSON.stringify([b.projectId,b.fingerprint]) : b.id;
    if(!groups.has(id))groups.set(id,[]);
    groups.get(id).push(b);
  }
- const rows=Array.from(groups,([id,items])=>({...items[0],groupId:id,items}));
+ const rows=Array.from(groups,([id,items])=>{
+   const active=items.filter(item=>!closed(item));
+   const pool=active.length?active:items;
+   const priority=levels.find(level=>pool.some(item=>item.severity===level));
+   return {...items[0],groupId:id,items,priority,openCount:active.length};
+ });
  const counts=levels.map(l=>bugs.filter(b=>b.severity===l&&!closed(b)).length);
  function apply(f,s='all'){setFilter(f);setSeverity(s);setQuery('');select(null);}
  async function sync(){
@@ -110,15 +115,15 @@ export default function Overview({syncState,user,project,bugs,stats,open,create,
    </div>
    <div className="bar groupBar">
      <label><input type="checkbox" checked={grouped} onChange={e=>{select(null);setGrouped(e.target.checked)}}/> Group repeats</label>
-     <small>{matches.length} reports{grouped?' · Latest status shown':''}</small>
+     <small>{matches.length} reports{grouped?' · Highest open priority · Latest report first':''}</small>
    </div>
    <div className="logTabs">{['All','Open','In progress','Resolved','Saved'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>
    <div className="cols labels"><span>Issue / Endpoint</span><span>Severity</span><span>Status</span><span>Captured</span></div>
    {rows.map(b=><div className={'record '+(selected===b.groupId?'inspected':'')} key={b.groupId}>
     <button className="cols dataRow" aria-expanded={selected===b.groupId} onClick={()=>select(selected===b.groupId?null:b.groupId)}>
      <span className="issueInfo"><ChevronRight size={16}/><span><strong>{b.items.length>1&&<span className="repeatCount">×{b.items.length} </span>}{b.title}</strong><code>{b.code} <u> / </u> {b.page||'/'}</code></span></span>
-     <span className={'level '+b.severity}><i/>{b.severity}</span>
-     <span className={'state '+(closed(b)?'green':'amber')}>{b.status==='unresolved'?'Open':b.status.replace('_',' ')}</span>
+     <span className={'level '+b.priority}><i/>{b.priority}</span>
+     <span className={'state '+(b.openCount?'amber':'green')}>{b.items.length>1?(b.openCount?b.openCount+' open':'Resolved'):b.status==='unresolved'?'Open':b.status.replace('_',' ')}</span>
      <span className="time">{formatRelativeTime(b.createdAt)}</span>
     </button>
     <button aria-label={'Save '+b.code} aria-pressed={saved.includes(b.id)} className="pin" onClick={()=>toggle(b.id)}><Bookmark size={16} fill={saved.includes(b.id)?'currentColor':'none'}/></button>

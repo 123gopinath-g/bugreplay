@@ -2,13 +2,16 @@ const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { sanitizeBugPayload } = require('../utils/privacy');
-const { computeFingerprint, groupBugsIntoClusters } = require('../utils/clustering');
+const { currentFingerprint, sessionDigest, computeFingerprint, groupBugsIntoClusters } = require('../utils/clustering');
 const { analyzeBugWithAI } = require('../utils/aiDebugger');
 const { generatePlaywrightTest } = require('../utils/playwrightGen');
 const { createGitHubIssue, formatBugAsGitHubMarkdown } = require('../utils/github');
 
 const {reserve} = require('../plans');
 const router = express.Router();
+function publicReport({sessionDigest: omitted,...bug}){
+  return {...bug,fingerprint:currentFingerprint(bug)};
+}
 function cleanClicks(events){
   if(!Array.isArray(events))return [];
   const pct=n=>Number.isFinite(n)?Math.min(100,Math.max(0,n)):0;
@@ -92,6 +95,7 @@ router.post('/ingest', async (req, res) => {
     rawBug.playwrightTest = generatePlaywrightTest(rawBug);
     rawBug.githubIssue = null;
 
+    rawBug.sessionDigest = sessionDigest(project.id,rawBug.fingerprint,body.pageSession);
     const saved = await db.bugs.create(rawBug);
     void require('../push').sendAlert(project.ownerId, saved);
     refund = null;
@@ -147,7 +151,7 @@ router.get('/', async (req, res) => {
   const clusters = groupBugsIntoClusters(allForProject);
 
   return res.json({
-    bugs, revision, clusters,
+    bugs:bugs.map(publicReport), revision, clusters,
     stats: {
       total: allForProject.length,
       unresolved: allForProject.length - resolvedCount,
@@ -167,7 +171,7 @@ router.get('/clusters', async (req, res) => {
 router.get('/:id', async (req, res) => {
   const bug = req.ownedBug;
   if (!bug) return res.status(404).json({ error: 'Bug report not found.' });
-  return res.json({ bug });
+  return res.json({ bug:publicReport(bug) });
 });
 
 router.post('/', async (req, res) => {
@@ -227,7 +231,7 @@ router.patch('/:id', async (req, res) => {
   }
   const updated = await db.bugs.update(req.ownedBug.id, patch);
   if (!updated) return res.status(404).json({ error: 'Bug report not found.' });
-  return res.json({ bug: updated });
+  return res.json({ bug: publicReport(updated) });
 });
 
 router.delete('/:id', async (req, res) => {
@@ -240,7 +244,7 @@ router.post('/:id/analyze', async (req, res) => {
   if (!bug) return res.status(404).json({ error: 'Bug report not found.' });
   const diagnosis = await analyzeBugWithAI(bug);
   const updated = await db.bugs.update(bug.id, { aiDiagnosis: diagnosis });
-  return res.json({ bug: updated, diagnosis });
+  return res.json({ bug: publicReport(updated), diagnosis });
 });
 
 router.post('/:id/playwright', async (req, res) => {
@@ -249,7 +253,7 @@ router.post('/:id/playwright', async (req, res) => {
   const baseUrl = req.body?.baseUrl || 'http://localhost:5173';
   const testObj = generatePlaywrightTest(bug, baseUrl);
   const updated = await db.bugs.update(bug.id, { playwrightTest: testObj });
-  return res.json({ bug: updated, playwrightTest: testObj });
+  return res.json({ bug: publicReport(updated), playwrightTest: testObj });
 });
 
 router.get('/:id/github-markdown', async (req, res) => {
@@ -268,7 +272,7 @@ router.post('/:id/github-issue', async (req, res) => {
       labels: req.body?.labels || ['bug', 'bugreplay'],
     });
     const updated = await db.bugs.update(bug.id, { githubIssue: issue });
-    return res.json({ bug: updated, issue });
+    return res.json({ bug: publicReport(updated), issue });
   } catch (err) {
     return res.status(502).json({ error: err.response?.data?.message || err.message });
   }

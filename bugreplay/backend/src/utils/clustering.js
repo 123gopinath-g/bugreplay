@@ -21,7 +21,8 @@ function computeFingerprint({ source, title = '', errorMessage = '', failedReque
     : '';
   let basis = [
     normalizeMessage(errorMessage || title),
-    normalizeMessage(reqSig),
+    // Keep HTTP status outside numeric normalization (404 and 500 differ).
+    normalizeMessage(reqSig)+(failedRequest ? '|status='+String(failedRequest.status||'') : ''),
     normalizeMessage(page.split('?')[0]),
   ].join('|');
 
@@ -33,13 +34,27 @@ function computeFingerprint({ source, title = '', errorMessage = '', failedReque
   };
 }
 
+function sessionDigest(projectId, fingerprint, value) {
+  if (typeof value !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)) return;
+  return crypto.createHash('sha256').update(JSON.stringify([projectId,fingerprint,value.toLowerCase()])).digest('hex');
+}
+
+// Recompute legacy HTTP keys when reading, without rewriting historic reports.
+function currentFingerprint(bug) {
+  return bug.fingerprint && !bug.failedRequest ? bug.fingerprint : computeFingerprint(bug).fingerprint;
+}
+
 function groupBugsIntoClusters(bugs) {
   const map = new Map();
 
   for (const bug of bugs) {
-    const fp = bug.fingerprint || computeFingerprint(bug).fingerprint;
-    if (!map.has(fp)) {
-      map.set(fp, {
+    const fp = currentFingerprint(bug);
+    const key = JSON.stringify([bug.projectId,fp]);
+    if (!map.has(key)) {
+      map.set(key, {
+        projectId: bug.projectId,
+        sessions: new Set(),
+        untrackedCount: 0,
         fingerprint: fp,
         title: bug.title,
         signature: bug.errorMessage || (bug.failedRequest ? `${bug.failedRequest.method} ${bug.failedRequest.url} ${bug.failedRequest.status}` : bug.title),
@@ -57,9 +72,16 @@ function groupBugsIntoClusters(bugs) {
       });
     }
 
-    const cluster = map.get(fp);
+    const cluster = map.get(key);
+    if (bug.sessionDigest) cluster.sessions.add(bug.sessionDigest);
+    else cluster.untrackedCount++;
     cluster.count += 1;
-    if (bug.status === 'resolved' || bug.status === 'verified') {
+    const closed = bug.status === 'resolved' || bug.status === 'verified';
+    const higher = bug.severity === 'high' || (bug.severity === 'medium' && cluster.severity === 'low');
+    if ((!closed && !cluster.unresolvedCount) || (higher && (!closed || !cluster.unresolvedCount))) {
+      cluster.severity = bug.severity || 'medium';
+    }
+    if (closed) {
       cluster.resolvedCount += 1;
     } else {
       cluster.unresolvedCount += 1;
@@ -76,18 +98,17 @@ function groupBugsIntoClusters(bugs) {
     if (new Date(bug.createdAt) < new Date(cluster.firstSeen)) {
       cluster.firstSeen = bug.createdAt;
     }
-    if (bug.severity === 'high' || (bug.severity === 'medium' && cluster.severity === 'low')) {
-      cluster.severity = bug.severity;
-    }
+
   }
 
   return Array.from(map.values())
-    .map((c) => ({
+    .map(({sessions,...c}) => ({
       ...c,
+      pageSessions: sessions.size,
       affectedBrowsers: Array.from(c.affectedBrowsers),
       affectedPages: Array.from(c.affectedPages),
     }))
     .sort((a, b) => b.unresolvedCount - a.unresolvedCount || b.count - a.count);
 }
 
-module.exports = { computeFingerprint, groupBugsIntoClusters, normalizeMessage };
+module.exports = { currentFingerprint, sessionDigest, computeFingerprint, groupBugsIntoClusters, normalizeMessage };
