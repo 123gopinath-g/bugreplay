@@ -92,12 +92,22 @@ router.post('/test',rateLimit({limit:5,windowMs:60000,keyGenerator:req=>req.user
 }));
 
 const recent=new Map();
+const rank={low:1,medium:2,high:3};
 async function sendAlert(owner,bug){
-  const key=JSON.stringify([owner,bug.projectId,bug.fingerprint||bug.id,bug.severity]);
+  const key=JSON.stringify([owner,bug.projectId,bug.fingerprint||bug.id]);
   const now=Date.now();
-  if(recent.get(key)>now) return;
-  if(recent.size>=4096) recent.delete(recent.keys().next().value);
-  recent.set(key,now+300000);
+  const prior=recent.get(key);
+  const level=rank[bug.severity]||rank.medium;
+  if(prior?.until>now && prior.level>=level)return;
+  if(!prior && recent.size>=4096) recent.delete(recent.keys().next().value);
+  const entry={level,until:now+300000};
+  recent.set(key,entry);
+  // A failed older delivery must not clear a newer escalation.
+  function retry(){
+    if(recent.get(key)!==entry)return;
+    if(prior?.until>Date.now())recent.set(key,prior);
+    else recent.delete(key);
+  }
   try{
     const targets=await list(owner);
     const data={id:String(bug.id),severity:bug.severity};
@@ -105,8 +115,8 @@ async function sendAlert(owner,bug){
       const action=await require('./autofix').offer(owner,bug,d._id).catch(()=>({}));
       return deliver(d,{...data,...action});
     }));
-    if(!results.some(Boolean)) recent.delete(key);
-  }catch{recent.delete(key);}
+    if(!results.some(Boolean)) retry();
+  }catch{retry();}
 }
 async function subscribed(owner,digest){
   const {hash}=require('./autofix/github');

@@ -1,6 +1,7 @@
 // Browser SDK. Initialise once per page and project.
 (function (w) {
   if (w.BugReplay) return;
+  let pageSession;
   let config, active = false, generation = 0, started = 0;
   const send = w.fetch.bind(w);
   const interactions = [];
@@ -9,6 +10,9 @@
     interactions.length = 0;
     started = Date.now();
     active = !!config && granted === true;
+    // Ephemeral, per consent period. No cookies or persistent visitor IDs.
+    pageSession = undefined;
+    if(active)try{pageSession=w.crypto?.randomUUID?.();}catch{}
   }
   const id = v => typeof v==='string' && /^[a-zA-Z_$][\w$]{0,47}$/.test(v) &&
     !/password|secret|token|authorization|cookie|api_?key|^br_live_|^AIza|\d{7}/i.test(v) ? v : '';
@@ -102,7 +106,7 @@
         method:'POST', credentials:'omit',
         headers:{'Content-Type':'application/json','x-bugreplay-key':config.apiKey},
         body:JSON.stringify({
-          consentGranted:true, title:title || 'Browser error', errorMessage:errorMessage||title||'Browser error',source,stackTrace,
+          consentGranted:true, pageSession, title:title || 'Browser error', errorMessage:errorMessage||title||'Browser error',source,stackTrace,
           consoleLogs:errorMessage?[{level:'error',message:errorMessage,timestampMs:Date.now()-started}]:[],
           page:'/'+fileName(w.location.href), severity, failedRequest, interactions,
           networkLogs:failedRequest ? [failedRequest] : [],

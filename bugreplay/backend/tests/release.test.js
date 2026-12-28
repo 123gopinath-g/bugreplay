@@ -26,7 +26,8 @@ test('local API separates accounts and accepts only keyed, consented reports', a
   const a=await register('a'), b=await register('b');
   const {project:p}=await call('projects',a,'POST',{name:'Store'},201);
   assert.deepEqual((await call('projects',b)).projects,[]);
-  const ingest = (key,consentGranted,status) => call('bugs/ingest','','POST',{title:'HTTP 500',consentGranted},status,key);
+  const pageSession='be73c81b-77cd-4df8-8c56-5d321f4bfb55';
+  const ingest = (key,consentGranted,status) => call('bugs/ingest','','POST',{title:'HTTP 500',consentGranted,pageSession},status,key);
   await ingest('',true,401);
   await ingest('invalid',true,401);
   await ingest(p.apiKey,false,403);
@@ -48,6 +49,10 @@ test('local API separates accounts and accepts only keyed, consented reports', a
   await call('settings',b,'PUT',{},403);
   const snapshot=await call('bugs?projectId='+p.id,a);
   assert.equal(snapshot.clusters.length,1);
+  assert.equal(snapshot.clusters[0].pageSessions,1);
+  assert.ok(!JSON.stringify(snapshot).includes(pageSession));
+  assert.ok(!JSON.stringify(snapshot).includes('sessionDigest'));
+  assert.equal((await call('bugs/'+bug.id,a)).bug.sessionDigest,undefined);
   assert.equal((await call('bugs?since='+snapshot.revision,a)).unchanged,true);
   await call('settings/test-gemini','','POST',{},401);
   assert.equal((await call('settings/test-gemini',a,'POST',{})).connected,false);
@@ -85,7 +90,7 @@ test('local API separates accounts and accepts only keyed, consented reports', a
 });
 test('SDK opts in, drops form data and clears click history on withdrawal', async () => {
   const events={},reports=[];
-  const w={location:{href:'https://example.test/'},innerWidth:100,innerHeight:100,
+  const w={crypto:require('node:crypto'),location:{href:'https://example.test/'},innerWidth:100,innerHeight:100,
     addEventListener:(name,fn)=>{events[name]=fn;},
     fetch:async (url,opts)=>{if(opts?.body)reports.push(JSON.parse(opts.body));return {status:500,ok:false};}};
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../sdk/bugreplay.js'),'utf8'),{window:w,URL});
@@ -100,4 +105,12 @@ test('SDK opts in, drops form data and clears click history on withdrawal', asyn
   assert.equal(JSON.stringify(reports).includes('private'),false);
   sdk.setConsent(false);click();events.error({});assert.equal(reports.length,1);
   sdk.setConsent(true);events.error({});assert.equal(reports[1].interactions.length,0);
+  await sdk.report({title:'second'});
+  assert.ok(reports[0].pageSession);
+  assert.notEqual(reports[0].pageSession,reports[1].pageSession);
+  assert.equal(reports[1].pageSession,reports[2].pageSession);
+  delete w.crypto;
+  sdk.setConsent(true);
+  await sdk.report({title:'no uuid'});
+  assert.equal(reports[3].pageSession,undefined);
 });
