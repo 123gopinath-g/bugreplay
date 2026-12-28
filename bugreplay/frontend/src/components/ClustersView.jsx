@@ -1,3 +1,5 @@
+import {PriorityDetails} from './Priority';
+import {rankClusters} from '../utils/priority';
 import {Impact} from './Impact';
 import React from 'react';
 import { Layers, ArrowRight, Globe, AlertTriangle } from 'lucide-react';
@@ -5,15 +7,19 @@ import { formatRelativeTime } from '../utils/captureSdk';
 
 export default function ClustersView({ clusters, onSelectBug, saveImpact }) {
   const [onlyRepeats,setOnlyRepeats] = React.useState(false);
-  const repeated = clusters.filter(group=>group.count>1);
-  const visible = onlyRepeats ? repeated : clusters;
+  const [sort,setSort] = React.useState('priority');
+  const ranked = rankClusters(clusters);
+  if (sort==='latest') ranked.sort((a,b)=>Date.parse(b.lastSeen)-Date.parse(a.lastSeen));
+  if (sort==='reports') ranked.sort((a,b)=>b.count-a.count);
+  const repeated = ranked.filter(group=>group.count>1);
+  const visible = onlyRepeats ? repeated : ranked;
   const extra = repeated.reduce((n,group)=>n+group.count-1,0);
   return (
     <div>
       <div className="page-heading">
         <div>
           <h1>Bug Clusters</h1>
-          <p>Matching reports are grouped per project. For five minutes after an alert, only a higher priority triggers another alert for that group.</p>
+          <p>Matching reports are grouped per project. For five minutes after an alert, only a higher severity triggers another alert for that group.</p>
         </div>
         <span className="badge badge-neutral mono">{clusters.length} unique {clusters.length===1?'group':'groups'}</span>
       </div>
@@ -23,6 +29,17 @@ export default function ClustersView({ clusters, onSelectBug, saveImpact }) {
           <strong>{extra} repeat {extra===1?'report':'reports'} across {repeated.length} {repeated.length===1?'group':'groups'}</strong>
           <p style={{marginBottom:0,fontSize:13}}>A page session starts when the SDK gets consent and resets on reload or renewed consent. One person can have multiple sessions. Each report still counts toward usage.</p>
         </div>
+        <label>Sort by <select className="input" value={sort} onChange={e=>setSort(e.target.value)}>
+          <option value="priority">Smart priority</option>
+          <option value="latest">Latest report</option>
+          <option value="reports">Most reports</option>
+        </select></label>
+        <details style={{flex:'1 1 240px',fontSize:13}}>
+          <summary style={{cursor:'pointer'}}>How priority works</summary>
+          <p>Open issues come first, with practice groups below live ones. Scores guide review and leave alerts unchanged.</p>
+          <p>Highest open severity gives 10, 25 or 40 points. In the last 24 hours each open report adds 3 points up to 15, and each distinct tracked page session adds 4 up to 20.</p>
+          <p>Select Checkout, Payment or Subscription under Estimate impact for 10 points. The largest positive open estimate gets 15 points and smaller estimates scale proportionally within the same currency and project. Practice estimates are compared separately.</p>
+        </details>
         <label><input type="checkbox" checked={onlyRepeats} onChange={e=>setOnlyRepeats(e.target.checked)}/> Repeats only</label>
       </div>
       <div className="card">
@@ -67,6 +84,7 @@ export default function ClustersView({ clusters, onSelectBug, saveImpact }) {
                   <span>First seen {formatRelativeTime(cluster.firstSeen)}</span>
                   <span>Latest: {formatRelativeTime(cluster.lastSeen)}</span>
                 </div>
+                <PriorityDetails cluster={cluster}/>
                 {cluster.impact && <Impact cluster={cluster} save={saveImpact}/>}
                 {cluster.count>1 && <details style={{marginTop:12}}>
                   <summary style={{cursor:'pointer'}}>View all {cluster.count} reports</summary>
@@ -81,9 +99,9 @@ export default function ClustersView({ clusters, onSelectBug, saveImpact }) {
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => onSelectBug(cluster.sampleBugId)}
+                onClick={() => onSelectBug(cluster.lead?.id||cluster.sampleBugId)}
               >
-                Inspect {cluster.sampleBugCode}
+                Inspect {cluster.lead?.code||cluster.sampleBugCode}
                 <ArrowRight size={13} />
               </button>
             </div>

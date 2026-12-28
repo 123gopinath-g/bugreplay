@@ -56,6 +56,9 @@ function groupBugsIntoClusters(bugs, rules=new Map(), now=Date.now()) {
         projectId: bug.projectId,
         sessions: new Set(),
         recentSessions: new Set(),
+        openSessions: new Set(),
+        openReports24h: 0,
+        lead: null,
         unknown24h: 0,
         practice: practice(bug.page),
         untrackedCount: 0,
@@ -86,13 +89,25 @@ function groupBugsIntoClusters(bugs, rules=new Map(), now=Date.now()) {
     cluster.count += 1;
     const closed = bug.status === 'resolved' || bug.status === 'verified';
     const higher = bug.severity === 'high' || (bug.severity === 'medium' && cluster.severity === 'low');
-    if ((!closed && !cluster.unresolvedCount) || (higher && (!closed || !cluster.unresolvedCount))) {
+    if (closed && !cluster.unresolvedCount && higher) {
       cluster.severity = bug.severity || 'medium';
     }
     if (closed) {
       cluster.resolvedCount += 1;
     } else {
       cluster.unresolvedCount += 1;
+      if (recent(bug,now)) {
+        cluster.openReports24h++;
+        if (bug.sessionDigest) cluster.openSessions.add(bug.sessionDigest);
+      }
+      const severity = bug.severity || 'medium';
+      const weight = {low:1,medium:2,high:3};
+      const lead = cluster.lead;
+      if (!lead || weight[severity] > weight[lead.severity] ||
+          (severity === lead.severity && new Date(bug.createdAt) > new Date(lead.createdAt))) {
+        cluster.lead = {id:bug.id,code:bug.code,severity,createdAt:bug.createdAt};
+      }
+      cluster.severity = cluster.lead.severity;
     }
     if (bug.environment?.browser) cluster.affectedBrowsers.add(bug.environment.browser);
     if (bug.page) cluster.affectedPages.add(bug.page);
@@ -110,9 +125,11 @@ function groupBugsIntoClusters(bugs, rules=new Map(), now=Date.now()) {
   }
 
   return Array.from(map.values())
-    .map(({sessions,recentSessions,...c}) => {
+    .map(({sessions,recentSessions,openSessions,...c}) => {
       const rule=rules.get(c.projectId)?.[c.fingerprint]||null;
       return {
+        openSessions24h:openSessions.size,
+        openRisk24h:estimate(rule,openSessions.size),
         impact:{rule,sessions:recentSessions.size,amount:estimate(rule,recentSessions.size)},
         ...c,
         pageSessions: sessions.size,

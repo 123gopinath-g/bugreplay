@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 
-function money(amount,currency){
+export function money(amount,currency){
   return new Intl.NumberFormat(currency==='INR'?'en-IN':'en-US',{
     style:'currency',currency,minimumFractionDigits:0,maximumFractionDigits:2
   }).format(amount/100);
