@@ -3,6 +3,7 @@ import React,{useState} from 'react';
 import {Search,Bookmark,RefreshCw,ChevronRight,ArrowUpRight,Activity,Layers,AlertTriangle,CircleCheck,SquareTerminal,Filter,Plus,ScanLine} from 'lucide-react';
 import {formatRelativeTime} from '../utils/captureSdk';
 
+const Preflight=React.lazy(()=>import('./Preflight'));
 const closed=b=>['resolved','verified'].includes(b.status);
 const levels=['high','medium','low'];
 function MiniTrend({bugs}){
@@ -56,6 +57,7 @@ function Trend({bugs}){
 export default function Overview({clusters,syncState,user,project,bugs,stats,open,create,refresh,notify,go}){
  const [filter,setFilter]=useState('All'),[query,setQuery]=useState(''),[severity,setSeverity]=useState('all');
  const [selected,select]=useState(null);
+ const [checking,setChecking]=useState(false);
  const [busy,setBusy]=useState(false);
  const key='br-fav-'+user.id+'-'+project?.id;
  const [saved,save]=useState(()=>JSON.parse(localStorage.getItem(key)||'[]'));
@@ -84,10 +86,14 @@ export default function Overview({clusters,syncState,user,project,bugs,stats,ope
   finally{setBusy(false);}
  }
  return <div className="consoleUI">
-  <header className="bar consoleTitle">
+  <header className="bar consoleTitle" style={{flexWrap:"wrap",gap:8}}>
    <h1>Overview</h1>{project&&<small className="syncBadge" role="status">{syncState}</small>}
+   {project&&<button className="btn" aria-expanded={checking} onClick={()=>setChecking(!checking)}><ScanLine size={15}/>{checking?'Close preflight':'Preflight'}</button>}
    <button className="btn" onClick={sync} disabled={busy}><RefreshCw size={15}/>{busy?'Syncing':'Refresh'}</button>
   </header>
+  {checking&&project&&<React.Suspense fallback={<p role="status">Loading checker…</p>}>
+   <Preflight key={project.id} projectId={project.id} bugs={bugs} open={open}/>
+  </React.Suspense>}
   {!project&&<button className="btn btn-primary" onClick={create}><Plus size={16}/>Create your first project</button>}
   <div className="metrics">
    {[[Layers,'Total reports',stats.total,'All','all','blue'],[ScanLine,'Open issues',stats.unresolved,'Open','all','amber'],[AlertTriangle,'High priority',stats.highPriorityOpen,'Open','high','red'],[CircleCheck,'Resolved',stats.resolved,'Resolved','all','green']].map(([Icon,label,value,f,s,c])=>
