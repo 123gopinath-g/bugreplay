@@ -36,11 +36,29 @@ function sourceInfo(s){
  * Public SDK / Chrome Extension ingestion endpoint (authenticated via Project API Key).
  * Applies privacy masking BEFORE storing anything in the database.
  */
-router.post('/ingest', async (req, res) => {
+async function siteAccess(req,res,next){
+  try {
+    const project=await db.projects.findById(req.params.siteProject);
+    res.vary('Origin');
+    if(!project?.sdkOrigin || project.sdkOrigin!==req.get('Origin'))return res.sendStatus(403);
+    res.set({'Access-Control-Allow-Origin':project.sdkOrigin,
+      'Access-Control-Allow-Methods':'POST',
+      'Access-Control-Allow-Headers':'Content-Type, X-BugReplay-Key'});
+    if(req.method==='OPTIONS')return res.sendStatus(204);
+    if(req.get('x-bugreplay-key')!==project.apiKey)return res.sendStatus(401);
+    if(req.body?.connectionCheck===true)return res.json({connected:true});
+    req.siteProject=project;
+    next();
+  }catch(error){next(error);}
+}
+router.options('/ingest/:siteProject',siteAccess);
+router.post('/ingest/:siteProject',siteAccess,ingest);
+router.post('/ingest',ingest);
+async function ingest(req,res){
   let refund;
   try {
     const apiKey = req.headers['x-bugreplay-key'] || req.body?.apiKey;
-    const project = typeof apiKey === 'string' && apiKey && await db.projects.findByApiKey(apiKey);
+    const project = req.siteProject || (typeof apiKey === 'string' && apiKey && await db.projects.findByApiKey(apiKey));
     if (!project) return res.status(401).json({error:'Invalid project key.'});
     if (req.body?.consentGranted !== true) return res.status(403).json({error:'Explicit consent required.'});
     const body=req.body;
@@ -104,7 +122,7 @@ router.post('/ingest', async (req, res) => {
     if (refund) await refund().catch(()=>console.error('Quota reconciliation needed'));
     return res.status(500).json({error:'Report could not be saved.'});
   }
-});
+}
 
 // A public write key never grants dashboard access.
 router.use(requireAuth);
