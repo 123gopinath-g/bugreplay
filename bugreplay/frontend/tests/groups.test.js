@@ -19,6 +19,16 @@ test('grouped views show known sessions and keep an older open issue visible',as
     assert.ok(html.includes(phrase),phrase);
   Object.defineProperty(globalThis,'localStorage',{value:{getItem:()=>null},configurable:true});
   t.after(()=>{delete globalThis.localStorage;});
+  const {ImpactSummary,Impact}=await vite.ssrLoadModule('/src/components/Impact.jsx');
+  const cluster={fingerprint:'sample',practice:true,affectedPages:['/check.html'],impact:{sessions:1,amount:50000,
+    rule:{currency:'INR',unitMinor:100000,rateBps:5000,alerts:false}}};
+  const summary=renderToStaticMarkup(React.createElement(ImpactSummary,{clusters:[cluster]}));
+  assert.match(summary,/Practice/);
+  assert.match(summary,/₹500/);
+  const detail=renderToStaticMarkup(React.createElement(Impact,{cluster}));
+  assert.match(detail,/50% conversion/);
+  assert.match(detail,/Edit estimate/);
+  assert.equal(renderToStaticMarkup(React.createElement(ImpactSummary,{clusters:[]})),'');
   const overview=renderToStaticMarkup(React.createElement(Overview,{user:{id:'a'},project:{id:'p'},stats:{},bugs:items}));
   for(const phrase of ['×2','1 open','level high'])assert.ok(overview.includes(phrase),phrase);
 });

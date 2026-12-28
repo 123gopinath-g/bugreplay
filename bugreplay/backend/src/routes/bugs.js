@@ -7,6 +7,7 @@ const { analyzeBugWithAI } = require('../utils/aiDebugger');
 const { generatePlaywrightTest } = require('../utils/playwrightGen');
 const { createGitHubIssue, formatBugAsGitHubMarkdown } = require('../utils/github');
 
+const {recent,validRule}=require('../utils/impact');
 const {reserve} = require('../plans');
 const router = express.Router();
 function publicReport({sessionDigest: omitted,...bug}){
@@ -115,7 +116,7 @@ async function ingest(req,res){
 
     rawBug.sessionDigest = sessionDigest(project.id,rawBug.fingerprint,body.pageSession);
     const saved = await db.bugs.create(rawBug);
-    void require('../push').sendAlert(project.ownerId, saved);
+    void require('../push').sendAlert(project.ownerId, saved, project);
     refund = null;
     return res.status(201).json({ bug: { id: saved.id, code: saved.code }, masked: true });
   } catch (err) {
@@ -134,6 +135,7 @@ router.use(async (req, res, next) => {
     if (requested !== undefined && !ids.has(requested)) return res.sendStatus(404);
     if (['status','severity','search'].some(k => req.query[k] !== undefined &&
         (typeof req.query[k] !== 'string' || req.query[k].length > 200))) return res.sendStatus(400);
+    req.impactRules=new Map(projects.filter(p=>!requested||p.id===requested).map(p=>[p.id,p.impactRules||{}]));
     req.ownedBugs = async filter => {
       const selected = requested ? [requested] : [...ids];
       return (await Promise.all(selected.map(projectId => db.bugs.findAll({...filter, projectId})))).flat();
@@ -151,11 +153,23 @@ router.param('id', async (req, res, next, id) => {
     next();
   } catch (err) { next(err); }
 });
+router.put('/:id/impact',async(req,res,next)=>{
+  try{
+    const bug=req.ownedBug,fp=currentFingerprint(bug);
+    const input=req.body?.rule;
+    if(input!==null&&!validRule(input))return res.status(400).json({error:'Invalid impact settings.'});
+    const rule=input===null?null:{step:input.step||'Other',currency:input.currency,unitMinor:input.unitMinor,rateBps:input.rateBps,alerts:input.alerts};
+    if(!await db.projects.setImpact(bug.projectId,req.user.id,fp,rule))return res.sendStatus(404);
+    return res.json({rule});
+  }catch(error){next(error);}
+});
 router.get('/', async (req, res) => {
   const { projectId, status, severity, search } = req.query;
   const allForProject = await req.ownedBugs({ projectId });
+  const now=Date.now();
   const revision = require('node:crypto').createHash('sha256')
-    .update(JSON.stringify(allForProject.map(b => [b.id,b.updatedAt,b.status,b.severity])))
+    .update(JSON.stringify([...req.impactRules]))
+    .update(JSON.stringify(allForProject.map(b => [b.id,b.updatedAt,b.status,b.severity,recent(b,now)])))
     .digest('hex');
   res.set('Cache-Control','private, no-store');
   if (!status && !severity && !search && req.query.since === revision)
@@ -166,7 +180,7 @@ router.get('/', async (req, res) => {
   const resolvedCount = allForProject.filter((b) => b.status === 'resolved' || b.status === 'verified').length;
   const verifiedCount = allForProject.filter((b) => b.status === 'verified').length;
   const highPriorityOpen = allForProject.filter((b) => b.severity === 'high' && b.status !== 'resolved' && b.status !== 'verified').length;
-  const clusters = groupBugsIntoClusters(allForProject);
+  const clusters = groupBugsIntoClusters(allForProject,req.impactRules,now);
 
   return res.json({
     bugs:bugs.map(publicReport), revision, clusters,
@@ -183,7 +197,7 @@ router.get('/', async (req, res) => {
 
 router.get('/clusters', async (req, res) => {
   const bugs = await req.ownedBugs({ projectId: req.query.projectId });
-  return res.json({ clusters: groupBugsIntoClusters(bugs) });
+  return res.json({ clusters: groupBugsIntoClusters(bugs,req.impactRules) });
 });
 
 router.get('/:id', async (req, res) => {

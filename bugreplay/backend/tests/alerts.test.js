@@ -70,6 +70,27 @@ test('web push isolates owners, groups duplicates and removes expired devices', 
   await repeat('medium');
   assert.equal(sent.length,6);
   clock.mock.restore();
+  const event={title:'Checkout',errorMessage:'Failed checkout',page:'/check.html',consentGranted:true,
+    pageSession:'10000000-0000-4000-8000-000000000001'};
+  const send=payload=>call('bugs/ingest','','POST',payload,201,project.apiKey);
+  const first=await send(event);
+  const uri='bugs/'+first.bug.id+'/impact';
+  const rule={step:'Checkout',currency:'INR',unitMinor:100000,rateBps:5000,alerts:true};
+  const before=await call('bugs?projectId='+project.id,a);
+  await call(uri,b,'PUT',{rule},404);
+  await call(uri,a,'PUT',{rule:{...rule,rateBps:20000}},400);
+  await call(uri,a,'PUT',{rule});
+  const updated=await call('bugs?projectId='+project.id+'&since='+before.revision,a);
+  const group=updated.clusters.find(c=>c.title==='Checkout');
+  assert.equal(group.impact.amount,50000);
+  assert.equal(group.practice,true);
+  assert.ok(!sent.at(-1).data.impact);
+  await send({...event,severity:'high'});
+  for(let i=0;i<40&&!sent.at(-1).data.impact;i++)await new Promise(done=>setTimeout(done,10));
+  assert.match(sent.at(-1).data.impact,/Practice · Checkout error · 1 page session · ₹500/);
+  assert.ok(!JSON.stringify(sent).includes(event.pageSession));
+  await call(uri,a,'PUT',{rule:null});
+  assert.equal((await call('bugs/clusters',a)).clusters.find(c=>c.title==='Checkout').impact.rule,null);
   expired=true;
   await post('test',a,sub,502);
   assert.equal((await post('status',a,sub,200)).enabled,false);
@@ -86,6 +107,8 @@ test('notification clicks open only the dashboard report URL',async()=>{
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../frontend/public/alerts-sw.js'),'utf8'),{URL,self});
   listeners.push({data:{json:()=>({id:'a123',severity:'high',title:'private'})},waitUntil(){}});
   assert.ok(!shown.body.includes('private'));
+  listeners.push({data:{json:()=>({id:'a123',severity:'high',impact:'1 page session · ₹500 estimated at risk (24h). '})},waitUntil(){}});
+  assert.match(shown.body,/₹500 estimated at risk/);
   listeners.notificationclick({notification:{data:shown.data,close(){}},waitUntil(){}});
   assert.equal(url,'https://dashboard.example/#report=a123');
 });

@@ -1,3 +1,4 @@
+import {ImpactSummary} from './Impact';
 import React,{useState} from 'react';
 import {Search,Bookmark,RefreshCw,ChevronRight,ArrowUpRight,Activity,Layers,AlertTriangle,CircleCheck,SquareTerminal,Filter,Plus,ScanLine} from 'lucide-react';
 import {formatRelativeTime} from '../utils/captureSdk';
@@ -52,7 +53,7 @@ function Trend({bugs}){
  </section>
 }
 
-export default function Overview({syncState,user,project,bugs,stats,open,create,refresh,notify,go}){
+export default function Overview({clusters,syncState,user,project,bugs,stats,open,create,refresh,notify,go}){
  const [filter,setFilter]=useState('All'),[query,setQuery]=useState(''),[severity,setSeverity]=useState('all');
  const [selected,select]=useState(null);
  const [busy,setBusy]=useState(false);
@@ -95,6 +96,7 @@ export default function Overview({syncState,user,project,bugs,stats,open,create,
      {f==='All'&&<MiniTrend bugs={bugs}/>}
     </button>)}
   </div>
+  <ImpactSummary clusters={clusters} go={go}/>
   <div className="graphs">
    <Trend bugs={bugs}/>
    <section className="panel split">

@@ -25,7 +25,7 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
-import { bugApi } from './api/client';
+import { api, bugApi } from './api/client';
 import AuthScreen from './components/AuthScreen';
 import BugDetailView from './components/BugDetailView';
 import ClustersView from './components/ClustersView';
@@ -316,7 +316,7 @@ function Dashboard() {
         </header>
 
         <main className="page-content">
-          {view === 'dashboard' && <Overview syncState={syncState} key={activeProjectId} user={user} project={activeProject} bugs={bugs} stats={stats}
+          {view === 'dashboard' && <Overview clusters={clusters} syncState={syncState} key={activeProjectId} user={user} project={activeProject} bugs={bugs} stats={stats}
             open={openBugDetail} menu={()=>setSidebarOpen(true)} create={()=>setShowNewProject(true)} refresh={loadBugsAndClusters} notify={notify} go={setView} />}
 
           {view === 'detail' && selectedBug && (
@@ -341,7 +341,10 @@ function Dashboard() {
           )}
 
           {view === 'clusters' && (
-            <ClustersView clusters={clusters} onSelectBug={openBugDetail} />
+            <ClustersView clusters={clusters} onSelectBug={openBugDetail} saveImpact={async(id,rule)=>{
+              await api.put('/bugs/'+encodeURIComponent(id)+'/impact',{rule});
+              await loadBugsAndClusters();
+            }} />
           )}
 
           {view === 'sandbox' && (
