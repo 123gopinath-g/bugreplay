@@ -1,3 +1,4 @@
+import {PrioritySummary} from './Priority';
 import {ImpactSummary} from './Impact';
 import React,{useState} from 'react';
 import {Search,Bookmark,RefreshCw,ChevronRight,ArrowUpRight,Activity,Layers,AlertTriangle,CircleCheck,SquareTerminal,Filter,Plus,ScanLine} from 'lucide-react';
@@ -102,6 +103,7 @@ export default function Overview({clusters,syncState,user,project,bugs,stats,ope
      {f==='All'&&<MiniTrend bugs={bugs}/>}
     </button>)}
   </div>
+  <PrioritySummary clusters={clusters} open={open} go={go}/>
   <ImpactSummary clusters={clusters} go={go}/>
   <div className="graphs">
    <Trend bugs={bugs}/>
