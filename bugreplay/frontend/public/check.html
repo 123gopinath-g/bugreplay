@@ -1,19 +1,82 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BugReplay · Checkout test</title>
 <style>body{background:radial-gradient(ellipse at 70% 0%,#302769,transparent 55%),#090911;color:#f4f2ff;font:16px/1.6 system-ui;min-height:100vh;margin:0;display:grid;place-items:center}main{width:min(85vw,420px)}small{color:#afa6ff;letter-spacing:2px}button{font:inherit;font-weight:600;background:#6253ed;color:white;border:none;border-radius:14px;padding:14px;width:100%;margin:24px 0;cursor:pointer}button:disabled{opacity:.45}label{display:block}input{accent-color:#756bff}p{color:#c2bedc}</style>
-<main><small>BUGREPLAY / CHECKOUT TEST</small><h1>Test your first report</h1>
-<p>Buy Now deliberately triggers a checkout error. Each click uses one report. No order or payment is created.</p>
+
+<style>
+main{padding:28px 0;width:min(88vw,480px)}
+h1{letter-spacing:-.04em;line-height:1.15}
+#log{list-style:none;padding:0}li{border-bottom:1px solid #ffffff24;padding:8px 0;display:flex;gap:14px;justify-content:space-between}
+li span{text-align:right;overflow-wrap:anywhere}li[data-state=saved] span{color:#73e9c7}
+li[data-state=unknown] span{color:#ffcd83}#result{font-weight:650}button{margin:18px 0}
+</style>
+<main>
+<small>BUGREPLAY / CHECKOUT TEST</small>
+<h1>Test repeated errors</h1>
+<p>Each Buy Now click triggers the same checkout error. Each saved report uses quota and may call Gemini. No order or payment is created.</p>
 <label><input type="checkbox" id="consent"> Allow error monitoring and layout capture</label>
-<button disabled data-br-action="Buy now" id="buy">Buy Now</button><div role="status" id="result">Return to Overview to inspect the report.</div></main>
-<script src="/sdk/bugreplay.js"></script><script>
-const key=decodeURIComponent(location.hash.slice(1));
+<button disabled data-br-action="Buy now" id="buy">Buy Now</button>
+<div role="status" id="result">Enable monitoring, then click Buy Now once.</div>
+<ol id="log" aria-live="polite"></ol>
+<p>For a repeat test, click four times in total without refreshing or changing consent. Open Clusters in the dashboard and look for <b>/check.html</b>. Earlier tests can add to the count.</p>
+</main>
+<script>
+const consent=document.querySelector('#consent'),buy=document.querySelector('#buy');
+const result=document.querySelector('#result'),log=document.querySelector('#log');
+let key='';
+try{key=decodeURIComponent(location.hash.slice(1));}catch{}
 history.replaceState(null,'',location.pathname);
-const consent=document.querySelector('#consent'),buy=document.querySelector('#buy'),result=document.querySelector('#result');
-if(!key){consent.disabled=true;result.textContent='Open this page from SDK & Extension.'}
-else BugReplay.init({apiKey:key,endpoint:'/api/bugs/ingest',consentGranted:false});
-consent.onchange=()=>{BugReplay.setConsent(consent.checked);buy.disabled=!consent.checked};
+const original=window.fetch.bind(window);
+let total=0,pending=0,saved=0;
+function update(){
+  result.textContent=saved+' saved · '+pending+' pending · '+(total-saved-pending)+' unconfirmed';
+}
+// Limit instrumentation to this test page and its reporting request.
+window.fetch=async function(input,options){
+  if(new URL(input,location.href).href!==location.origin+'/api/bugs/ingest'||options?.method!=='POST')
+    return original(input,options);
+  const row=document.createElement('li'), label=document.createElement('span');
+  row.textContent='Test '+(++total);
+  label.textContent='Sending…';
+  row.append(label);
+  log.prepend(row);
+  pending++;
+  update();
+  try{
+    const response=await original(input,options);
+    const data=await response.clone().json().catch(()=>null);
+    if(response.status===201 && data?.bug?.code){
+      saved++;
+      row.dataset.state='saved';
+      label.textContent='Saved · '+data.bug.code;
+    }else{
+      row.dataset.state='unknown';
+      label.textContent=response.status===429?'Limit reached · Check usage or try later':
+        response.status===401?'Invalid key · Reopen from SDK & Extension':
+        'HTTP '+response.status+' · Check Overview before retrying';
+    }
+    return response;
+  }catch(error){
+    row.dataset.state='unknown';
+    label.textContent='Network error · Check Overview before retrying';
+    throw error;
+  }finally{pending--;update();}
+};
+</script>
+<script src="/sdk/bugreplay.js"></script>
+<script>
+consent.checked=false;
+if(!key || !window.BugReplay){
+  consent.disabled=true;
+  result.textContent=key?'SDK unavailable. Reload this test from the dashboard.':'Open this page from SDK & Extension.';
+}else{
+  BugReplay.init({apiKey:key,endpoint:'/api/bugs/ingest',consentGranted:false});
+  consent.onchange=()=>{
+    BugReplay.setConsent(consent.checked);
+    buy.disabled=!consent.checked;
+    if(!total)result.textContent=consent.checked?'Ready. Click Buy Now.':'Monitoring off.';
+  };
+}
 function checkout(){
-  result.textContent='Test error triggered. Check Overview for the new report.';
   const product=null;
   return product.price;
 }
