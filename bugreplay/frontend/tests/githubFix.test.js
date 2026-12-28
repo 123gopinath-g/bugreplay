@@ -11,8 +11,8 @@ const repo='sample/shop';
 const base='a'.repeat(40),tree='b'.repeat(40),blob='c'.repeat(40),next='d'.repeat(40),commit='e'.repeat(40);
 const options={repo,bug,token};
 const code=example+'// ₹\n';
-function mock(t){
-  const state={head:base,log:[],files:[{path:'src/checkout.js',mode:'100644',type:'blob',size:Buffer.byteLength(code),sha:blob}]};
+function mock(t,source=code){
+  const state={head:base,log:[],files:[{path:'src/checkout.js',mode:'100644',type:'blob',size:Buffer.byteLength(source),sha:blob}]};
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     const path=url.slice(('https://api.github.com/repos/'+repo).length);
     state.log.push({url,path,method:init.method,body:init.body&&JSON.parse(init.body),redirect:init.redirect});
@@ -21,7 +21,7 @@ function mock(t){
       '/git/ref/heads/trunk':{object:{sha:state.head}},
       ['/git/commits/'+base]:{tree:{sha:tree}},
       ['/git/trees/'+tree+'?recursive=1']:{tree:state.files},
-      ['/git/blobs/'+blob]:{encoding:'base64',content:Buffer.from(code).toString('base64'),sha:blob},
+      ['/git/blobs/'+blob]:{encoding:'base64',content:Buffer.from(source).toString('base64'),sha:blob},
       '/git/trees':{sha:next},'/git/commits':{sha:commit},
       '/git/refs':{ref:state.log.at(-1).body?.ref,object:{sha:commit}},
       '/pulls':{number:5}
@@ -76,4 +76,17 @@ test('failed PR creation keeps a path to the existing branch',async t=>{
   const result=await publishGitHub(plan,token);
   assert.equal(result.manual,true);
   assert.equal(result.url,'https://github.com/sample/shop/compare/trunk...'+plan.branch+'?expand=1');
+});
+
+test('JSON approval opens one PR with JSON-specific review instructions',async t=>{
+  const state=mock(t,'function catalog(text) {\n  return JSON.parse(text);\n}\n');
+  const report={errorMessage:'SyntaxError: JSON parsing failed',source:{file:'checkout.js',fn:'catalog',line:2}};
+  const plan=await previewGitHub({...options,bug:report});
+  assert.ok(state.log.every(item=>item.method==='GET'));
+  await publishGitHub(plan,token);
+  const pulls=state.log.filter(i=>i.path==='/pulls');
+  assert.equal(pulls.length,1);
+  assert.match(pulls[0].body.title,/JSON/);
+  assert.match(pulls[0].body.body,/valid JSON/);
+  assert.match(plan.fixed,/catch \(error\)/);
 });

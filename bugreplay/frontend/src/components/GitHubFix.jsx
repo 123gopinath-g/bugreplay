@@ -57,7 +57,7 @@ export default function GitHubFix({bug,defaultRepo,close}){
       <p><code>{plan.path}</code> · line {plan.line}<br/>Base <code>{plan.base} @ {plan.head.slice(0,10)}</code><br/>New branch <code>{plan.branch}</code></p>
       <strong>Before</strong><pre className="code-block">{plan.before}</pre>
       <strong>After</strong><pre className="code-block">{plan.after}</pre>
-      <p>The guard shows a browser alert and returns undefined. Check that the caller stops safely. Only syntax has been checked.</p>
+      <p>The guard {plan.kind==='json'?'handles malformed JSON, ':''}shows a browser alert and returns undefined. Check that the caller stops safely. Only syntax has been checked.</p>
       {plan.path.endsWith('accuracy.html')&&<p style={{color:'var(--warning)'}}>This lab intentionally triggers an error. Merging the fix could disable the test. Use a practice repository.</p>}
       <p>Approval creates a branch, a commit and a pull request. Repository workflows may run. You control the merge.</p>
     </div>:<>

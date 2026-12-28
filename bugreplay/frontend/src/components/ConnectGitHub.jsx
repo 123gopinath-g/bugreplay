@@ -42,14 +42,21 @@ export default function ConnectGitHub({project}){
     }catch{setNote('Could not load GitHub access. Check your installation or reconnect.');}
     finally{setBusy(false);}
   }
-  async function practice(){
+  async function practice(json){
     setBusy(true);
     try{
       const {bug}=await bugApi.ingestBug({
-        consentGranted:true,title:'TypeError',page:'/notification-practice',
-        errorMessage:"TypeError: Cannot read properties of null (reading 'price')",
-        source:{file:'notification-checkout.js',fn:'checkoutExample',line:3,column:18,variable:'product',property:'price'},
-        severity:'medium',description:'Simulated missing product for notification practice.'
+        consentGranted:true,page:'/notification-practice',severity:'medium',
+        ...(json?{
+          title:'SyntaxError',errorMessage:'SyntaxError: JSON parsing failed',
+          source:{file:'notification-catalog.js',fn:'catalogExample',line:3,column:15},
+          description:'Simulated malformed catalog for notification practice.'
+        }:{
+          title:'TypeError',
+          errorMessage:"TypeError: Cannot read properties of null (reading 'price')",
+          source:{file:'notification-checkout.js',fn:'checkoutExample',line:3,column:18,variable:'product',property:'price'},
+          description:'Simulated missing product for notification practice.'
+        })
       },project.apiKey);
       setNote('Practice report '+bug.code+' saved. Check your notifications or open the report in Overview. Repeated alerts are grouped for five minutes.');
     }catch{setNote('Could not confirm the practice report. Check Overview before retrying.');}
@@ -62,11 +69,14 @@ export default function ConnectGitHub({project}){
     <p>Project · <strong>{project.name}</strong></p>
     {status?.configured===false?<p>GitHub App setup is pending on this server. Browser alerts still work.</p>:
     status&&<>
-      <p>Yes opens a pull request for a supported missing-data error. It never merges. Linked repository names may appear on your lock screen. Enable browser alerts on a private device.</p>
+      <p>Yes opens a pull request for supported missing data or malformed JSON. It never merges. Linked repository names may appear on your lock screen. Enable browser alerts on a private device.</p>
       {status.login&&<p>Connected as <strong>{status.login}</strong>{status.repo&&<> · Enabled for <strong>{status.repo}</strong></>}</p>}
       {status.repo?.toLowerCase()==='123gopinath-g/bugreplay'&&<div>
-        <p>Send a simulated report for examples/notification-checkout.js. This uses one report and may call Gemini. Choose Yes in the alert to create a real practice PR, then close it without merging.</p>
-        <button className="btn btn-primary" disabled={busy} onClick={practice}>Send practice alert</button>
+        <p>Practice on isolated examples. Each alert uses one report and may call Gemini. Choose Yes in the alert to create a real practice PR, then close it without merging.</p>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+          <button className="btn btn-primary" disabled={busy} onClick={()=>practice(false)}>Practice missing data</button>
+          <button className="btn" disabled={busy} onClick={()=>practice(true)}>Practice invalid JSON</button>
+        </div>
       </div>}
       {!status.repo&&<p>First <a href={status.install} target="_blank" rel="noreferrer">install the GitHub App</a> on your chosen repository. Return here to authorize GitHub and select the repository.</p>}
       {!!choices.length&&<label>Repository<select className="input" value={selected} disabled={busy} onChange={e=>select(e.target.value)}>
