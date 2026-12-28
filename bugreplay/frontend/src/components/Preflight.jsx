@@ -82,6 +82,13 @@ export default function Preflight({projectId,bugs,open}) {
       </>}
       {text&&<button className="btn" onClick={()=>change('')}>Clear</button>}
     </div>
+    <details>
+      <summary style={{cursor:'pointer'}}>Check pull requests automatically on GitHub</summary>
+      <p>Download and review this workflow once per repository. Add it as <code>.github/workflows/bugreplay-preflight.yml</code> on the default branch with GitHub Actions enabled.</p>
+      <a className="btn" href="/bugreplay-preflight.yml" download="bugreplay-preflight.yml">Download GitHub workflow</a>
+      <p>Open or update a pull request, then look under Checks → BugReplay Preflight. Warnings include suggestions and allow merging. The workflow checks up to 100 changed JS, MJS or inline HTML files. Findings can include older code.</p>
+      <p>Runs on GitHub and uses Actions minutes. No BugReplay token required. Project history stays in the dashboard. Replace the workflow to update its rules.</p>
+    </details>
     <textarea aria-label="JavaScript or HTML source" className="input" ref={editor} spellCheck={false}
       autoComplete="off" autoCorrect="off" autoCapitalize="off" wrap="off" placeholder="Paste code here"
       style={{width:'100%',minHeight:170,resize:'vertical',font:'13px/21px monospace'}}
