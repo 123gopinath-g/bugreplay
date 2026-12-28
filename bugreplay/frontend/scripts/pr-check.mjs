@@ -36,7 +36,8 @@ for (let i=0;i+1<changes.length;i+=2) {
     else throw error;
   }
 }
-const totals=checked+' changed files checked · '+count+' findings · '+skipped+' files skipped';
+const label=(n,word)=>n+' '+word+(n===1?'':'s');
+const totals=label(checked,'changed file')+' checked · '+label(count,'finding')+' · '+label(skipped,'file')+' skipped';
 if (skipped) console.log('::notice::Some files were skipped. See the job summary for limits.');
 console.log(totals);
 const summary=['## BugReplay Preflight',totals,'',

@@ -1,6 +1,8 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 const read = name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
-const lock=JSON.parse(read('package-lock.json'));
+let lock;
+try { lock=JSON.parse(read('package-lock.json')); }
+catch (cause) { throw new Error('Cannot load frontend package-lock.json. Restore the lockfile before generating the workflow.',{cause}); }
 const packages={};
 for(const name of ['acorn','parse5','entities']){
   const key='node_modules/'+name;
@@ -40,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 2
           persist-credentials: false
