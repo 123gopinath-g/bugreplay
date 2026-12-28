@@ -197,6 +197,10 @@ router.get('/', async (req, res) => {
   });
 });
 
+router.post('/intelligence',require('express-rate-limit').rateLimit({
+  windowMs:60000,limit:10,keyGenerator:req=>req.user.id
+}),require('../utils/questionIntent'));
+
 router.get('/clusters', async (req, res) => {
   const bugs = await req.ownedBugs({ projectId: req.query.projectId });
   return res.json({ clusters: groupBugsIntoClusters(bugs,req.impactRules) });
