@@ -90,3 +90,12 @@ test('JSON approval opens one PR with JSON-specific review instructions',async t
   assert.match(pulls[0].body.body,/valid JSON/);
   assert.match(plan.fixed,/catch \(error\)/);
 });
+
+test('an edited copy of a checked preview cannot be published',async t=>{
+  const state=mock(t);
+  const plan=await previewGitHub(options);
+  assert.equal(plan.checks.total,6);
+  assert.ok(Object.isFrozen(plan.checks));
+  await assert.rejects(publishGitHub({...plan,fixed:'different code'},token),/Preview/);
+  assert.ok(state.log.every(entry=>entry.method==='GET'));
+});

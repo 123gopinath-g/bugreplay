@@ -73,3 +73,28 @@ test('rejects unrelated syntax failures, unbound inputs, shadowed globals and co
     assert.throws(()=>fix('const '+name+' = {}; '+catalog));
   }
 });
+
+test('sample checks agree with actual fixture behavior and reject incorrect edits',async()=>{
+  const {checkGuard}=await import('../src/utils/guardChecks.js');
+  const price=demo();
+  const json=propose(jsonReport,'catalog.js',catalog);
+  assert.equal(price.checks.total,6);
+  assert.equal(json.checks.total,9);
+  for(const [patch,from,to] of [
+    [price,'== null','=== null'],[price,'return;','return 0;'],
+    [price,'window.alert','window.log'],[price,'product.price','product.other'],
+    [json,'JSON.parse(text)','JSON.parse(other)'],[json,'SyntaxError','Error'],
+    [json,'return;','return false;'],[json,'throw error;','return;']
+  ]){
+    assert.ok(patch.after.includes(from));
+    assert.throws(()=>checkGuard({...patch,after:patch.after.replace(from,to)},'price'),/Guard checks failed/);
+  }
+});
+
+test('no source-defined side effects run during checks',()=>{
+  const input='function catalog(text) {\n  const ignored = globalThis.untrusted();\n  return JSON.parse(text);\n}';
+  const report={...jsonReport,source:{...jsonReport.source,line:3}};
+  assert.equal(propose(report,'catalog.js',input).checks.total,9);
+  const checkout={...bug,source:{...source,file:'checkout.js',line:2}};
+  assert.throws(()=>propose(checkout,'checkout.js',example.replace('(product)','(product, window)')));
+});

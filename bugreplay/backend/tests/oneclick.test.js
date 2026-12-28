@@ -98,6 +98,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   assert.ok(result.some(r=>r.status==='opened'),JSON.stringify(result));
   assert.deepEqual(writes.map(w=>w.route),['/git/trees','/git/commits','/git/refs','/pulls']);
   assert.match(writes[0].body.tree[0].content,/product == null/);
+  assert.ok(writes[3].body.body.includes('6/6'));
   assert.equal(writes[3].body.base,'trunk');
   assert.equal((await call('autofix/report/'+id,a)).url,'https://github.com/example/shop/pull/12');
   await reply(ticket,'yes',403);
@@ -114,6 +115,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   assert.equal(writes.length,4);
   assert.equal((await reply(jsonOffer.ticket,'yes')).status,'opened');
   assert.equal(writes[4].body.tree[0].path,file);
+  assert.ok(writes[7].body.body.includes('9/9'));
   assert.match(writes[7].body.title,/JSON/);
   // Execute only this checked-in fixture using the exact proposed edit.
   const alerts=[];
