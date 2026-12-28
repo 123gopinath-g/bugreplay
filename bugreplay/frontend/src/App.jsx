@@ -100,9 +100,11 @@ function Dashboard() {
       if(result.unchanged)return;
       if(previous && background===true){
         const added=result.bugs.filter(b=>!previous.ids.has(b.id));
-        if(added.length)notify(added.length===1?'New report · '+added[0].code:added.length+' new reports');
+        const returned=added.find(b=>b.regressionOf && !previous.episodes.has(b.regressionOf));
+        if(returned)notify('Possible regression · '+returned.code);
+        else if(added.length)notify(added.length===1?'New report · '+added[0].code:added.length+' new reports');
       }
-      snapshot.current={revision:result.revision,ids:new Set(result.bugs.map(b=>b.id))};
+      snapshot.current={revision:result.revision,ids:new Set(result.bugs.map(b=>b.id)),episodes:new Set(result.bugs.map(b=>b.regressionOf))};
       setBugs(result.bugs);
       setStats(result.stats);
       setClusters(result.clusters);
@@ -321,7 +323,9 @@ function Dashboard() {
 
           {view === 'detail' && selectedBug && (
             <BugDetailView
-              autoPlay={autoPlay} bug={selectedBug}
+              key={selectedBug.id} autoPlay={autoPlay} bug={selectedBug}
+              previous={bugs.find(b=>b.id===selectedBug.regressionOf && b.projectId===selectedBug.projectId)}
+              openPrevious={openBugDetail}
               defaultRepo={activeProject?.repoUrl}
               onBack={() => {
                 setView('dashboard');

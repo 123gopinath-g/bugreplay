@@ -42,6 +42,8 @@ const bugReportSchema = new mongoose.Schema(
     source: {file:String,bindingHint:String,line:Number,column:Number,fn:String,property:String,variable:String,kind:String},
     stackTrace: { type: String, default: '' },
     sessionDigest: String,
+    closedAt: Date,
+    regressionOf: String,
     fingerprint: { type: String, index: true },
     environment: {
       browser: String,

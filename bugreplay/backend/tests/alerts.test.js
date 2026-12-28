@@ -91,6 +91,34 @@ test('web push isolates owners, groups duplicates and removes expired devices', 
   assert.ok(!JSON.stringify(sent).includes(event.pageSession));
   await call(uri,a,'PUT',{rule:null});
   assert.equal((await call('bugs/clusters',a)).clusters.find(c=>c.title==='Checkout').impact.rule,null);
+  // The previous alert is still cooling down. Closing one of two reports isn't a fix.
+  const close=(id,status)=>call('bugs/'+id,a,'PATCH',{status,verificationNotes:'Private fix notes'});
+  await close(first.bug.id,'verified');
+  const third=await send(event);
+  assert.equal((await call('bugs/'+third.bug.id,a)).bug.regressionOf,undefined);
+  const list=async()=> (await call('bugs?projectId='+project.id,a)).bugs.filter(r=>r.title==='Checkout');
+  for (const r of await list()) if (r.status!=='verified') await close(r.id,'resolved');
+  const beforeReturn=sent.length;
+  const returned=await send({...event,regressionOf:'spoofed'});
+  for(let i=0;i<50 && sent.length===beforeReturn;i++) await new Promise(done=>setTimeout(done,10));
+  assert.equal(sent.length,beforeReturn+1);
+  assert.deepEqual(sent.at(-1).data,{id:returned.bug.id,severity:'medium',regression:true});
+  const detail=(await call('bugs/'+returned.bug.id,a)).bug;
+  assert.ok(detail.regressionOf && detail.regressionOf!=='spoofed');
+  assert.equal((await call('bugs/'+detail.regressionOf,a)).bug.verificationNotes,'Private fix notes');
+  await call('bugs/'+detail.regressionOf,b,'GET',undefined,404);
+  const again=await send(event);
+  assert.equal((await call('bugs/'+again.bug.id,a)).bug.regressionOf,detail.regressionOf);
+  assert.equal(sent.length,beforeReturn+1);
+  const current=async()=> (await call('bugs/clusters',a)).clusters.find(c=>c.title==='Checkout');
+  assert.equal((await current()).regression,true);
+  await close(returned.bug.id,'resolved');
+  await close(again.bug.id,'verified');
+  assert.ok(!(await current()).regression);
+  const next=await send(event);
+  assert.ok([returned.bug.id,again.bug.id].includes((await call('bugs/'+next.bug.id,a)).bug.regressionOf));
+  assert.equal(sent.length,beforeReturn+2);
+  assert.ok(!JSON.stringify(sent).includes('Private fix notes'));
   expired=true;
   await post('test',a,sub,502);
   assert.equal((await post('status',a,sub,200)).enabled,false);
@@ -107,8 +135,25 @@ test('notification clicks open only the dashboard report URL',async()=>{
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../frontend/public/alerts-sw.js'),'utf8'),{URL,self});
   listeners.push({data:{json:()=>({id:'a123',severity:'high',title:'private'})},waitUntil(){}});
   assert.ok(!shown.body.includes('private'));
+  listeners.push({data:{json:()=>({id:'a123',regression:true,ticket:'ticket',repo:'example/test'})},waitUntil(){}});
+  assert.match(shown.body,/Possible regression/);
+  assert.match(shown.body,/approve a fix/);
   listeners.push({data:{json:()=>({id:'a123',severity:'high',impact:'1 page session · ₹500 estimated at risk (24h). '})},waitUntil(){}});
   assert.match(shown.body,/₹500 estimated at risk/);
   listeners.notificationclick({notification:{data:shown.data,close(){}},waitUntil(){}});
   assert.equal(url,'https://dashboard.example/#report=a123');
+});
+
+test('regressions require matching evidence and a fully closed project group',()=>{
+  const {regressionReference}=require('../src/utils/clustering');
+  const bug={projectId:'a',page:'/orders',errorMessage:'Checkout failed'};
+  const old={...bug,id:'old',status:'verified',closedAt:'2026-01-01',updatedAt:'2026-05-01'};
+  const last={...old,id:'last',status:'resolved',closedAt:'2026-03-01'};
+  for(const other of [{projectId:'b'},{page:'/another'},{errorMessage:'Login failed'}]){
+    assert.equal(regressionReference(bug,[{...old,...other}]),null);
+  }
+  assert.equal(regressionReference({...bug,errorMessage:''},[old]),null);
+  assert.equal(regressionReference(bug,[old,{...last,status:'in_progress'}]),null);
+  assert.deepEqual(regressionReference(bug,[last,old]),{id:'last',first:true});
+  assert.deepEqual(regressionReference(bug,[last,{...bug,regressionOf:'last',status:'unresolved'}]),{id:'last',first:false});
 });

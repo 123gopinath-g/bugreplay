@@ -45,6 +45,25 @@ function currentFingerprint(bug) {
   return bug.fingerprint && !bug.failedRequest ? bug.fingerprint : computeFingerprint(bug).fingerprint;
 }
 
+function regressionReference(bug, history) {
+  // A title alone (e.g. "Captured Runtime Error") is insufficient evidence.
+  if (!bug.errorMessage && !bug.failedRequest) return null;
+  const fp=currentFingerprint(bug);
+  let closed=null, active=null, open=false;
+  const stamp=b=>Date.parse(b.closedAt || b.updatedAt || b.createdAt) || 0;
+  for (const previous of history) {
+    if (previous.projectId!==bug.projectId || currentFingerprint(previous)!==fp) continue;
+    if (previous.status==='verified' || previous.status==='resolved') {
+      if (!closed || stamp(previous)>stamp(closed)) closed=previous;
+    } else {
+      open=true;
+      if (previous.regressionOf && (!active || Date.parse(previous.createdAt)>Date.parse(active.createdAt))) active=previous;
+    }
+  }
+  if (open) return active ? {id:active.regressionOf,first:false} : null;
+  return closed ? {id:closed.id,first:true} : null;
+}
+
 function groupBugsIntoClusters(bugs, rules=new Map(), now=Date.now()) {
   const map = new Map();
 
@@ -96,6 +115,7 @@ function groupBugsIntoClusters(bugs, rules=new Map(), now=Date.now()) {
       cluster.resolvedCount += 1;
     } else {
       cluster.unresolvedCount += 1;
+      if (bug.regressionOf) cluster.regression=true;
       if (recent(bug,now)) {
         cluster.openReports24h++;
         if (bug.sessionDigest) cluster.openSessions.add(bug.sessionDigest);
@@ -140,4 +160,4 @@ function groupBugsIntoClusters(bugs, rules=new Map(), now=Date.now()) {
     .sort((a, b) => b.unresolvedCount - a.unresolvedCount || b.count - a.count);
 }
 
-module.exports = { currentFingerprint, sessionDigest, computeFingerprint, groupBugsIntoClusters, normalizeMessage };
+module.exports = { regressionReference, currentFingerprint, sessionDigest, computeFingerprint, groupBugsIntoClusters, normalizeMessage };

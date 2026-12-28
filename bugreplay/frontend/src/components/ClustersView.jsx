@@ -19,7 +19,7 @@ export default function ClustersView({ clusters, onSelectBug, saveImpact }) {
       <div className="page-heading">
         <div>
           <h1>Bug Clusters</h1>
-          <p>Matching reports are grouped per project. For five minutes after an alert, only a higher severity triggers another alert for that group.</p>
+          <p>Matching reports are grouped per project. For five minutes after an alert, only a higher severity or a return after closure triggers another alert for that group.</p>
         </div>
         <span className="badge badge-neutral mono">{clusters.length} unique {clusters.length===1?'group':'groups'}</span>
       </div>
@@ -56,6 +56,7 @@ export default function ClustersView({ clusters, onSelectBug, saveImpact }) {
                   <span className={`badge badge-${cluster.severity}`}>
                     {cluster.severity.toUpperCase()}
                   </span>
+                  {cluster.regression && <span className="badge badge-high">Regression</span>}
                   {cluster.unresolvedCount > 0 && (
                     <span className="badge badge-unresolved">
                       <AlertTriangle size={11} /> {cluster.unresolvedCount} open
