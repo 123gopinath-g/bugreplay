@@ -84,8 +84,10 @@ export async function publishGitHub(plan,token){
   if(latest.repoId!==plan.repoId||latest.head!==head||latest.base!==base)throw Error('The default branch changed. Cancel and preview the latest source.');
   if(!/^bugreplay\/guard-[a-f0-9-]{36}$/.test(branch)||branch===base||!safePath(path))
     throw Error('Invalid destination. Preview again.');
+  const json=plan.kind==='json';
+  const title=json?'Handle malformed JSON in a browser function':'Guard a property read when data is missing';
   const changed=await api('/git/trees',{base_tree:tree,tree:[{path,mode,type:'blob',content:fixed}]});
-  const commit=await api('/git/commits',{tree:sha(changed.sha),parents:[head],message:'Guard a property read when data is missing'});
+  const commit=await api('/git/commits',{tree:sha(changed.sha),parents:[head],message:title});
   const ref='refs/heads/'+branch;
   try{
     const created=await api('/git/refs',{ref,sha:sha(commit.sha)});
@@ -94,8 +96,9 @@ export async function publishGitHub(plan,token){
     throw Error(error.message+' Check GitHub for '+branch+' before retrying.');
   }
   try{
-    const pr=await api('/pulls',{head:branch,base,title:'Guard a property read when data is missing',
-      body:'Adds an early return and a browser alert for missing data. Review the caller and test missing, zero and valid values before merging. Syntax checked only.'});
+    const pr=await api('/pulls',{head:branch,base,title,
+      body:json?'Catches a JSON syntax error, alerts the user and returns undefined. Check the caller stops safely. Test malformed and valid JSON before merging. The data source still needs review. Syntax checked only.':
+        'Adds an early return and a browser alert for missing data. Review the caller and test missing, zero and valid values before merging. Syntax checked only.'});
     if(!Number.isSafeInteger(pr.number)||pr.number<=0)throw Error('Check the pull request list.');
     return {url:'https://github.com/'+repo+'/pull/'+pr.number};
   }catch(error){

@@ -1,7 +1,7 @@
 import QuickFix from './QuickFix';
 import GitHubFix from './GitHubFix';
 import React,{useRef,useState} from 'react';
-import {target,demo,propose,limit} from '../utils/guardFix';
+import {target,isJsonFailure,demo,propose,limit} from '../utils/guardFix';
 
 export default function AutoFix({bug,defaultRepo}){
   const source=target(bug);
@@ -12,6 +12,7 @@ export default function AutoFix({bug,defaultRepo}){
   const [busy,setBusy]=useState(false);
   const input=useRef();
   if(!source)return null;
+  const json=isJsonFailure(bug);
   const sample=source.file==='accuracy.html'&&source.fn==='checkout'&&source.property==='price';
   async function choose(file){
     if(!file)return;
@@ -28,12 +29,12 @@ export default function AutoFix({bug,defaultRepo}){
     const link=document.createElement('a');
     link.href=url;link.download=plan.name.replace(/(\.[^.]+)$/,'.fixed$1');
     link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    setNote('Download requested. Run the copy with missing and valid data before marking this report verified.');
+    setNote(json?'Download requested. Test malformed and valid JSON before marking this report verified.':'Download requested. Run the copy with missing and valid data before marking this report verified.');
   }
   const btn={display:'flex',flexWrap:'wrap',gap:8};
   return <section className="card card-pad">
-    <h2 style={{fontSize:16,marginTop:0}}>AutoFix · Missing data</h2>
-    <QuickFix id={bug.id} onActive={setActive}/>
+    <h2 style={{fontSize:16,marginTop:0}}>AutoFix · {json?'Invalid JSON':'Missing data'}</h2>
+    <QuickFix json={json} id={bug.id} onActive={setActive}/>
     {active?null:github?<GitHubFix bug={bug} defaultRepo={defaultRepo} close={()=>setGithub(false)}/>:!plan?<><p>Preview a guard for <code>{source.fn}()</code> in <code>{source.file}</code> at line {source.line}. Local files stay in your browser.</p>
     <div style={btn}>
       {sample&&<button className="btn btn-primary" disabled={busy} onClick={()=>{setNote('');setPlan({...demo(),name:'checkout.js',sample:true});}}>Try checkout example</button>}
@@ -44,7 +45,7 @@ export default function AutoFix({bug,defaultRepo}){
       <p>{plan.sample?'Practice copy with a product parameter. The live test stays unchanged.':'Matched '+plan.name+' at line '+source.line+'.'}</p>
       <strong>Before</strong><pre className="code-block">{plan.before}</pre>
       <strong>After</strong><pre className="code-block">{plan.after}</pre>
-      <p>Missing {plan.obj} data will show an alert and return undefined. Check the caller stops safely. This does not restore missing data.</p>
+      {json?<p>Malformed JSON will show an alert and return undefined. Check that the caller stops safely and investigate the data source.</p>:<p>Missing {plan.obj} data will show an alert and return undefined. Check the caller stops safely. This does not restore missing data.</p>}
       <p>Syntax checked. Your original file stays unchanged.</p>
       <div style={btn}>
         <button className="btn btn-primary" onClick={approve}>Approve &amp; download copy</button>

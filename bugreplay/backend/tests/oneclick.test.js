@@ -40,7 +40,8 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
     GITHUB_APP_SLUG:'demo',AUTOFIX_ORIGIN:'https://demo.example'});
   const real=global.fetch;
   const writes=[];
-  const example='function checkout(product) {\n  return product.price;\n}\n';
+  let file='src/checkout.js';
+  let example='function checkout(product) {\n  return product.price;\n}\n';
   const ref='a'.repeat(40),tree='b'.repeat(40),blob='c'.repeat(40);
   const repo={id:137,full_name:'example/shop',default_branch:'trunk',permissions:{push:true}};
   let grants=0;
@@ -59,7 +60,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
       '':repo,
       '/git/ref/heads/trunk':{object:{sha:ref}},
       ['/git/commits/'+ref]:{tree:{sha:tree}},
-      ['/git/trees/'+tree+'?recursive=1']:{tree:[{type:'blob',path:'src/checkout.js',mode:'100644',size:example.length,sha:blob}]},
+      ['/git/trees/'+tree+'?recursive=1']:{tree:[{type:'blob',path:file,mode:'100644',size:example.length,sha:blob}]},
       ['/git/blobs/'+blob]:{sha:blob,encoding:'base64',content:Buffer.from(example).toString('base64')},
       '/git/trees':{sha:'d'.repeat(40)},'/git/commits':{sha:'e'.repeat(40)},
       '/git/refs':{ref:writes.at(-1)?.body.ref,object:{sha:'e'.repeat(40)}},'/pulls':{number:12}
@@ -103,6 +104,24 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   const issue=await ingest('high');
   const propose=async id=>actions.offer(owner,await require('../src/db').db.bugs.findById(id),sub.endpoint);
   assert.equal((await reply((await propose(issue)).ticket,'no')).status,'declined');
+  file='examples/notification-catalog.js';
+  example=fs.readFileSync(path.join(__dirname,'../../',file),'utf8');
+  const {bug:catalog}=await call('bugs/ingest','','POST',{
+    consentGranted:true,title:'SyntaxError',errorMessage:'SyntaxError: JSON parsing failed',
+    source:{file:'notification-catalog.js',fn:'catalogExample',line:3,column:15},severity:'medium'
+  },201,project.apiKey);
+  const jsonOffer=await propose(catalog.id);
+  assert.equal(writes.length,4);
+  assert.equal((await reply(jsonOffer.ticket,'yes')).status,'opened');
+  assert.equal(writes[4].body.tree[0].path,file);
+  assert.match(writes[7].body.title,/JSON/);
+  // Execute only this checked-in fixture using the exact proposed edit.
+  const alerts=[];
+  const run=vm.runInNewContext(writes[4].body.tree[0].content+';catalogExample',
+    {window:{alert:msg=>alerts.push(msg)}});
+  assert.equal(run('0'),0);
+  assert.equal(run('['),undefined);
+  assert.equal(alerts.length,1);
   const last=await ingest('low');
   const stale=await propose(last);
   await post('disable');
@@ -113,7 +132,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   await reply(unsub.ticket,'yes',403);
   await post('disconnect');
   assert.equal((await post('status')).login,undefined);
-  assert.equal(writes.length,4);
+  assert.equal(writes.length,8);
 });
 
 test('worker buttons approve explicitly and ordinary taps only navigate',async()=>{
