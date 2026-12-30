@@ -62,10 +62,16 @@ function parameterEdit(program,fn,stmt,name,code){
   return {target,replacement:candidates[0]};
 }
 
+export function httpFailure(bug){
+  const r=bug.failedRequest;
+  return r?.method==='GET' && Number.isInteger(r.status) && r.status>=400 && r.status<=599 &&
+    typeof r.url==='string' && r.url.length<=80 && /^\/[a-z-]+(?:\/[a-z-]+)*$/.test(r.url);
+}
+
 export function target(bug){
   const s=bug.source;
   const error=String(bug.errorMessage||'').match(/Cannot read properties of (?:null|undefined) \(reading ['"]([\w$]+)['"]\)/);
-  if(!s || (!missingName(bug)&&!numericCall(bug)&&!isJsonFailure(bug)&&(!error||s.property!==error[1])) || !identifier.test(s.fn||'') ||
+  if(!s || (bug.failedRequest ? !httpFailure(bug) : !missingName(bug)&&!numericCall(bug)&&!isJsonFailure(bug)&&(!error||s.property!==error[1])) || !identifier.test(s.fn||'') ||
     !Number.isSafeInteger(s.line)||s.line<1|| !/^[\w.-]+\.(?:m?js|html?)$/i.test(s.file||'')) return null;
   return s;
 }
@@ -105,8 +111,9 @@ function jsonInput(call){
   return input.name;
 }
 
-function checkBindings(program,fn,json){
+function checkBindings(program,fn,json,http=false){
   const reserved=new Set(json?['JSON','SyntaxError','window']:['window']);
+  if(http)reserved.add('fetch');
   for(const item of [...program.body,...fn.body.body]){
     const node=item.declaration||item;
     const names=node.type==='VariableDeclaration'?node.declarations.map(d=>d.id):
@@ -116,6 +123,36 @@ function checkBindings(program,fn,json){
   if(reserved.has(fn.id.name)||fn.params.some(p=>p.type!=='Identifier'||reserved.has(p.name))||
     fn.body.body.some(n=>!['VariableDeclaration','ReturnStatement','EmptyStatement'].includes(n.type)&&!n.directive))
     throw Error(mismatch);
+}
+
+function httpPatch({program,fn,code,line,bug,module,text,start,end}){
+  const [declaration,stmt,...rest]=fn.body.body.filter(n=>!n.directive);
+  const binding=declaration?.declarations?.[0];
+  const call=binding?.init?.argument;
+  const obj=binding?.id?.name;
+  const result=stmt?.argument;
+  const reader=result?.callee;
+  if(!fn.async || rest.length || declaration?.kind!=='const' || declaration.declarations.length!==1 ||
+     declaration.loc.start.line!==line || declaration.loc.end.line!==line ||
+     binding.id.type!=='Identifier' || !identifier.test(obj) || binding.init?.type!=='AwaitExpression' ||
+     call?.type!=='CallExpression' || call.optional || call.callee.type!=='Identifier' ||
+     call.callee.name!=='fetch' || call.arguments.length!==1 || call.arguments[0].type!=='Literal' ||
+     call.arguments[0].value!==bug.failedRequest.url || stmt?.type!=='ReturnStatement' ||
+     stmt.loc.start.line<=line || stmt.loc.end.line!==stmt.loc.start.line ||
+     result?.type!=='CallExpression' || result.optional || result.arguments.length ||
+     reader?.type!=='MemberExpression' || reader.computed || reader.optional ||
+     reader.object.type!=='Identifier' || reader.object.name!==obj || reader.property.name!=='json')throw Error(mismatch);
+  checkBindings(program,fn,false,true);
+  const indent=code.slice(code.lastIndexOf('\n',stmt.start-1)+1,stmt.start);
+  if(!/^[ \t]*$/.test(indent))throw Error(mismatch);
+  const nl=code.includes('\r\n')?'\r\n':'\n';
+  const before=code.slice(stmt.start,stmt.end);
+  const lines=['if (!'+obj+'.ok) {','  window.alert("Request failed. Please try again.");','  return;','}'];
+  const updated=code.slice(0,stmt.start)+lines.join(nl+indent)+nl+indent+code.slice(stmt.start);
+  read(updated,module);
+  const patch={kind:'http',obj,before,after:[...lines,before].join('\n'),
+    fixed:text.slice(0,start)+updated+text.slice(end)};
+  return {...patch,checks:checkGuard(patch)};
 }
 
 // Only modify a direct return inside one top-level named function.
@@ -131,6 +168,7 @@ export function propose(bug,name,text){
     .filter(n=>n.type==='FunctionDeclaration'&&n.id?.name===s.fn&&!n.generator);
   if(funcs.length!==1)throw Error(mismatch);
   const fn=funcs[0];
+  if(httpFailure(bug))return httpPatch({program,fn,code,line,bug,module,text,start,end});
   const stmt=fn.body.body.find(n=>n.type==='ReturnStatement'&&n.loc.start.line===line);
   const m=stmt?.argument;
   const json=isJsonFailure(bug);

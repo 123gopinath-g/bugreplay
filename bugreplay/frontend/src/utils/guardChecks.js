@@ -72,6 +72,26 @@ export function checkGuard({before,after,obj,kind,replacement}, key) {
   const json = kind === 'json';
   const original = statements(before);
   expect(original.length === 1);
+  if (kind==='http') {
+    const read=stmt=>stmt?.type==='ReturnStatement' && stmt.argument?.type==='CallExpression' &&
+      !stmt.argument.optional && !stmt.argument.arguments.length && method(stmt.argument.callee,obj,'json');
+    const body=statements(after);
+    const guard=body[0];
+    expect(read(original[0]) && body.length===2 && read(body[1]) && guard.type==='IfStatement' &&
+      !guard.alternate && guard.test.type==='UnaryExpression' && guard.test.operator==='!' &&
+      method(guard.test.argument,obj,'ok') && guard.consequent.type==='BlockStatement');
+    const stop=fallback(guard.consequent.body);
+    const samples=[200,201,400,404,429,500,503];
+    for(const status of samples){
+      const alerts=[];
+      let reads=0;
+      const response={ok:status>=200 && status<300,json(){reads++;return 0;}};
+      const value=!response.ok?stop(alerts):response.json();
+      expect(status<300 ? value===0 && reads===1 && !alerts.length :
+        value===undefined && !reads && alerts.length===1);
+    }
+    return Object.freeze({kind,total:samples.length});
+  }
   if (kind==='parameter') {
     const next=statements(after);
     expect(next.length===1 && original[0].type==='ReturnStatement' && next[0].type==='ReturnStatement');
