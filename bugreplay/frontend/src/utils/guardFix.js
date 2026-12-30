@@ -6,10 +6,17 @@ export const limit = 512 * 1024;
 const mismatch = 'The file and report do not match a supported return statement. Check the filename, line and function.';
 const identifier = /^[a-zA-Z_$][\w$]{0,47}$/;
 export const isJsonFailure=bug=>bug.errorMessage==='SyntaxError: JSON parsing failed';
+export function numericCall(bug){
+  const name=/^TypeError: ([a-zA-Z_$][\w$]{0,47}) is not a function$/.exec(bug.errorMessage)?.[1];
+  const s=bug.source;
+  if(!name || !s || s.bindingHint!=='number' || (s.variable && s.variable!==name))return null;
+  return name;
+}
+
 export function target(bug){
   const s=bug.source;
   const error=String(bug.errorMessage||'').match(/Cannot read properties of (?:null|undefined) \(reading ['"]([\w$]+)['"]\)/);
-  if(!s || (!isJsonFailure(bug)&&(!error||s.property!==error[1])) || !identifier.test(s.fn||'') ||
+  if(!s || (!numericCall(bug)&&!isJsonFailure(bug)&&(!error||s.property!==error[1])) || !identifier.test(s.fn||'') ||
     !Number.isSafeInteger(s.line)||s.line<1|| !/^[\w.-]+\.(?:m?js|html?)$/i.test(s.file||'')) return null;
   return s;
 }
@@ -79,6 +86,27 @@ export function propose(bug,name,text){
   const m=stmt?.argument;
   const json=isJsonFailure(bug);
   if(!stmt||stmt.loc.end.line!==line)throw Error(mismatch);
+  const numberName=numericCall(bug);
+  if(numberName){
+    // Verify the actual binding in the selected file, independent of the SDK type hint.
+    const body=fn.body.body.filter(n=>!n.directive);
+    const declaration=body[0];
+    const binding=declaration?.declarations?.[0];
+    const init=binding?.init;
+    const literal=init?.type==='UnaryExpression' && init.operator==='-' ? init.argument : init;
+    if(body.length!==2 || body[1]!==stmt || declaration.kind!=='const' ||
+       declaration.declarations.length!==1 || binding.id.type!=='Identifier' ||
+       binding.id.name!==numberName || literal?.type!=='Literal' || !Number.isFinite(literal.value) ||
+       m?.type!=='CallExpression' || m.optional || m.arguments.length ||
+       m.callee.type!=='Identifier' || m.callee.name!==numberName ||
+       !/^\(\s*\)$/.test(code.slice(m.callee.end,m.end)))throw Error(mismatch);
+    const before=code.slice(stmt.start,stmt.end);
+    const after=code.slice(stmt.start,m.callee.end)+code.slice(m.end,stmt.end);
+    const updated=code.slice(0,stmt.start)+after+code.slice(stmt.end);
+    read(updated,module);
+    const patch={kind:'number',obj:numberName,before,after,fixed:text.slice(0,start)+updated+text.slice(end)};
+    return {...patch,checks:checkGuard(patch)};
+  }
   if(!json&&(m?.type!=='MemberExpression'||m.computed||m.object.type!=='Identifier'||
      m.property.type!=='Identifier'||m.property.name!==s.property||
      (s.variable&&s.variable!==m.object.name)))throw Error(mismatch);

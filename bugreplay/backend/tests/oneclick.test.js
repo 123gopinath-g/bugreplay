@@ -124,6 +124,24 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   assert.equal(run('0'),0);
   assert.equal(run('['),undefined);
   assert.equal(alerts.length,1);
+  file='examples/notification-coupon.js';
+  example=fs.readFileSync(path.join(__dirname,'../../',file),'utf8');
+  const couponReport={
+    consentGranted:true,title:'TypeError',errorMessage:'TypeError: coupon is not a function',
+    source:{file:'notification-coupon.js',fn:'couponExample',line:4,column:10,bindingHint:'number',variable:'coupon'},
+    severity:'medium'
+  };
+  const {bug:coupon}=await call('bugs/ingest','','POST',couponReport,201,project.apiKey);
+  const numberOffer=await propose(coupon.id);
+  assert.equal(writes.length,8);
+  assert.equal((await reply(numberOffer.ticket,'yes')).status,'opened');
+  assert.equal(writes[8].body.tree[0].content,example.replace('return coupon();','return coupon;'));
+  assert.match(writes[11].body.title,/numeric constant/);
+  assert.doesNotMatch(writes[11].body.body,/alert|undefined/);
+  const {bug:changed}=await call('bugs/ingest','','POST',couponReport,201,project.apiKey);
+  example=example.replace('const coupon = 20','const coupon = loadCoupon()');
+  assert.equal((await reply((await propose(changed.id)).ticket,'yes')).status,'review');
+  assert.equal(writes.length,12);
   const last=await ingest('low');
   const stale=await propose(last);
   await post('disable');
@@ -134,7 +152,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   await reply(unsub.ticket,'yes',403);
   await post('disconnect');
   assert.equal((await post('status')).login,undefined);
-  assert.equal(writes.length,8);
+  assert.equal(writes.length,12);
 });
 
 test('worker buttons approve explicitly and ordinary taps only navigate',async()=>{

@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {api} from '../api/client';
 
-export default function QuickFix({id,onActive,json}){
+export default function QuickFix({id,onActive,json,numeric}){
   const [state,set]=useState(null);
   useEffect(()=>{
     let active=true;
@@ -30,7 +30,7 @@ export default function QuickFix({id,onActive,json}){
     declined:'AutoFix declined. The report stays open.',expired:'Connection changed. Refresh the report.'};
   return <div style={{marginBottom:16,overflowWrap:'anywhere'}} role="status">
     {state.status==='ready'?<>
-      <p>Open a pull request in <strong>{state.repo}</strong> to {json?'handle malformed JSON':'guard this property read'}? The fix shows an alert and returns early. Review it before merging.</p>
+      <p>Open a pull request in <strong>{state.repo}</strong> to {numeric?'return the number directly':json?'handle malformed JSON':'guard this property read'}? {numeric?'Confirm the caller expects a number.':'The fix shows an alert and returns early.'} Review it before merging.</p>
       <button className="btn btn-primary" onClick={()=>answer('yes')}>Yes, open PR</button>{' '}
       <button className="btn" onClick={()=>answer('no')}>No</button>
     </>:state.url?<a className="btn btn-primary" target="_blank" rel="noreferrer" href={state.url}>

@@ -72,6 +72,14 @@ export function checkGuard({before,after,obj,kind}, key) {
   const json = kind === 'json';
   const original = statements(before);
   expect(original.length === 1);
+  if (kind==='number') {
+    const call=original[0].argument;
+    const next=statements(after);
+    expect(original[0].type==='ReturnStatement' && call?.type==='CallExpression' &&
+      !call.optional && named(call.callee,obj) && call.arguments.length===0 &&
+      next.length===1 && next[0].type==='ReturnStatement' && named(next[0].argument,obj));
+    return Object.freeze({kind:'number',total:2});
+  }
   const prior = operation(original[0],json,obj,key);
   const next = guarded(statements(after),json,obj,key);
   const invalid = json ? ['{"items":','[1,]','<html>'] : [null,undefined];

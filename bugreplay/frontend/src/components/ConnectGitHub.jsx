@@ -42,12 +42,16 @@ export default function ConnectGitHub({project}){
     }catch{setNote('Could not load GitHub access. Check your installation or reconnect.');}
     finally{setBusy(false);}
   }
-  async function practice(json){
+  async function practice(kind){
     setBusy(true);
     try{
       const {bug}=await bugApi.ingestBug({
         consentGranted:true,page:'/notification-practice',severity:'medium',
-        ...(json?{
+        ...(kind==='number'?{
+          title:'TypeError',errorMessage:'TypeError: coupon is not a function',
+          source:{file:'notification-coupon.js',fn:'couponExample',line:4,column:10,bindingHint:'number',variable:'coupon'},
+          description:'Simulated numeric coupon called as a function.'
+        }:kind==='json'?{
           title:'SyntaxError',errorMessage:'SyntaxError: JSON parsing failed',
           source:{file:'notification-catalog.js',fn:'catalogExample',line:3,column:15},
           description:'Simulated malformed catalog for notification practice.'
@@ -69,13 +73,14 @@ export default function ConnectGitHub({project}){
     <p>Project · <strong>{project.name}</strong></p>
     {status?.configured===false?<p>GitHub App setup is pending on this server. Browser alerts still work.</p>:
     status&&<>
-      <p>Yes opens a pull request for supported missing data or malformed JSON. It never merges. Linked repository names may appear on your lock screen. Enable browser alerts on a private device.</p>
+      <p>Yes opens a pull request for supported cases of missing data, malformed JSON or a number called as a function. It never merges. Linked repository names may appear on your lock screen. Enable browser alerts on a private device.</p>
       {status.login&&<p>Connected as <strong>{status.login}</strong>{status.repo&&<> · Enabled for <strong>{status.repo}</strong></>}</p>}
       {status.repo?.toLowerCase()==='123gopinath-g/bugreplay'&&<div>
         <p>Practice on isolated examples. Each alert uses one report and may call Gemini. Choose Yes in the alert to create a real practice PR, then close it without merging.</p>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-          <button className="btn btn-primary" disabled={busy} onClick={()=>practice(false)}>Practice missing data</button>
-          <button className="btn" disabled={busy} onClick={()=>practice(true)}>Practice invalid JSON</button>
+          <button className="btn btn-primary" disabled={busy} onClick={()=>practice('missing')}>Practice missing data</button>
+          <button className="btn" disabled={busy} onClick={()=>practice('json')}>Practice invalid JSON</button>
+          <button className="btn" disabled={busy} onClick={()=>practice('number')}>Practice numeric coupon</button>
         </div>
       </div>}
       {!status.repo&&<p>First <a href={status.install} target="_blank" rel="noreferrer">install the GitHub App</a> on your chosen repository. Return here to authorize GitHub and select the repository.</p>}
