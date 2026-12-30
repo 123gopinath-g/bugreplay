@@ -37,7 +37,7 @@ export default function AutoFix({bug,defaultRepo}){
   }
   const btn={display:'flex',flexWrap:'wrap',gap:8};
   return <section className="card card-pad">
-    <h2 style={{fontSize:16,marginTop:0}}>AutoFix · {http?'Failed GET request':missing?'Undefined variable':numeric?'Number called as a function':json?'Invalid JSON':'Missing data'}</h2>
+    <h2 style={{fontSize:16,marginTop:0}}>AutoFix · {plan?.kind==='array'?'Missing array item':http?'Failed GET request':missing?'Undefined variable':numeric?'Number called as a function':json?'Invalid JSON':'Missing data'}</h2>
     <QuickFix http={http} missing={missing} numeric={numeric} json={json} id={bug.id} onActive={setActive}/>
     {http&&<p>Check for a direct GET followed by a JSON read. Failed responses will show an alert and return undefined without retrying. Confirm the caller can skip the error body.</p>}
     {missing&&<p>Check whether <code>{missing}</code> is a misspelled parameter. Only a single case change or adjacent letter swap is supported. No default value will be added.</p>}
@@ -51,7 +51,7 @@ export default function AutoFix({bug,defaultRepo}){
       <p>{plan.sample?'Practice copy with a product parameter. The live test stays unchanged.':'Matched '+plan.name+' at line '+source.line+'.'}</p>
       <strong>Before</strong><pre className="code-block">{plan.before}</pre>
       <strong>After</strong><pre className="code-block">{plan.after}</pre>
-      {http?null:missing?<p>Confirm that <code>{plan.replacement}</code> is the intended input.</p>:numeric?<p>Only the empty parentheses are removed. Confirm the caller expects a number.</p>:json?<p>Malformed JSON will show an alert and return undefined. Check that the caller stops safely and investigate the data source.</p>:<p>Missing {plan.obj} data will show an alert and return undefined. Check the caller stops safely. This does not restore missing data.</p>}
+      {plan.kind==='array'||http?null:missing?<p>Confirm that <code>{plan.replacement}</code> is the intended input.</p>:numeric?<p>Only the empty parentheses are removed. Confirm the caller expects a number.</p>:json?<p>Malformed JSON will show an alert and return undefined. Check that the caller stops safely and investigate the data source.</p>:<p>Missing {plan.obj} data will show an alert and return undefined. Check the caller stops safely. This does not restore missing data.</p>}
       <GuardResults checks={plan.checks}/>
       <p>Your original file stays unchanged.</p>
       <div style={btn}>

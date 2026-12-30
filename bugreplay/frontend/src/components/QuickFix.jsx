@@ -30,7 +30,7 @@ export default function QuickFix({id,onActive,json,numeric,missing,http}){
     declined:'AutoFix declined. The report stays open.',expired:'Connection changed. Refresh the report.'};
   return <div style={{marginBottom:16,overflowWrap:'anywhere'}} role="status">
     {state.status==='ready'?<>
-      <p>Open a pull request in <strong>{state.repo}</strong> to {http?'check the HTTP response before parsing JSON':missing?'check for a parameter typo and propose a correction':numeric?'return the number directly':json?'handle malformed JSON':'guard this property read'}? {missing?'Review the intended parameter.':numeric?'Confirm the caller expects a number.':'The fix shows an alert and returns early.'} Review it before merging.</p>
+      <p>Open a pull request in <strong>{state.repo}</strong> to {http?'check the HTTP response before parsing JSON':missing?'check for a parameter typo and propose a correction':numeric?'return the number directly':json?'handle malformed JSON':'guard this property read'}? {missing?'Review the intended parameter.':numeric?'Confirm the caller expects a number.':'Check that the caller handles undefined.'} Review it before merging.</p>
       <button className="btn btn-primary" onClick={()=>answer('yes')}>Yes, open PR</button>{' '}
       <button className="btn" onClick={()=>answer('no')}>No</button>
     </>:state.url?<a className="btn btn-primary" target="_blank" rel="noreferrer" href={state.url}>

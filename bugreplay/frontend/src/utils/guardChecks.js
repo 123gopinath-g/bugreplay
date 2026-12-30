@@ -1,6 +1,6 @@
 import {parse} from 'acorn';
 
-// Interpret only the operations emitted by the two browser guards. No eval,
+// Interpret only the operations emitted by the supported browser fixes. No eval,
 // dynamic imports, source-defined callbacks, network or access to real globals.
 function expect(value) {
   if (!value) throw Error('Guard checks failed. Review this change manually.');
@@ -72,6 +72,35 @@ export function checkGuard({before,after,obj,kind,replacement}, key) {
   const json = kind === 'json';
   const original = statements(before);
   expect(original.length === 1);
+  if (kind==='array') {
+    const next=statements(after);
+    expect(original[0].type==='ReturnStatement' && next.length===1 && next[0].type==='ReturnStatement' &&
+      next[0].argument?.type==='ChainExpression');
+    function indexed(expr,optional){
+      expect(expr?.type==='MemberExpression' && !expr.computed && expr.optional===optional && named(expr.property,key));
+      const item=expr.object;
+      expect(item.type==='MemberExpression' && item.computed && item.optional===optional && named(item.object,obj));
+      return item.property;
+    }
+    const prior=indexed(original[0].argument,false);
+    const current=indexed(next[0].argument.expression,true);
+    expect((prior.type==='Literal' && Number.isSafeInteger(prior.value) && prior.value>=0 &&
+      current.type==='Literal' && prior.value===current.value) ||
+      (prior.type==='Identifier' && named(current,prior.name)));
+    const index=prior.type==='Literal'?prior.value:1;
+    const list=value=>({__proto__:null,[index]:value});
+    const read=items=>items?.[index]?.[key];
+    for(const input of [null,undefined,[],list(null),list(undefined)]){
+      let reproduced=false;
+      try { void input[index][key]; } catch(error){ reproduced=error instanceof TypeError; }
+      expect(reproduced && read(input)===undefined);
+    }
+    for(const value of [0,false,'',null,125]){
+      const input=list({__proto__:null,[key]:value});
+      expect(read(input)===input[index][key]);
+    }
+    return Object.freeze({kind,total:10});
+  }
   if (kind==='http') {
     const read=stmt=>stmt?.type==='ReturnStatement' && stmt.argument?.type==='CallExpression' &&
       !stmt.argument.optional && !stmt.argument.arguments.length && method(stmt.argument.callee,obj,'json');
