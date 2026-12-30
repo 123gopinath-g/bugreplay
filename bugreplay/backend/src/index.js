@@ -12,7 +12,7 @@ const demoRoutes = require('./routes/demo');
 const app = express();
 app.disable('x-powered-by');
 app.use((req,res,next)=>{
-  res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'});
+  res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':req.path==='/check.html'?'SAMEORIGIN':'DENY'});
   if(req.path.startsWith('/api/'))res.set('Cache-Control','no-store');
   next();
 });

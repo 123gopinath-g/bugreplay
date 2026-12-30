@@ -324,6 +324,8 @@ function Dashboard() {
           {view === 'detail' && selectedBug && (
             <BugDetailView
               key={selectedBug.id} autoPlay={autoPlay} bug={selectedBug}
+              checkOrigin={projects.find(p=>p.id===selectedBug.projectId)?.sdkOrigin}
+              reports={bugs}
               previous={bugs.find(b=>b.id===selectedBug.regressionOf && b.projectId===selectedBug.projectId)}
               openPrevious={openBugDetail}
               defaultRepo={activeProject?.repoUrl}

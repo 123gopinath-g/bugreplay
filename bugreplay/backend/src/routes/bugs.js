@@ -270,6 +270,16 @@ router.patch('/:id', async (req, res) => {
   for (const key of allowed) {
     if (req.body?.[key] !== undefined) patch[key] = req.body[key];
   }
+  // Owner-submitted browser evidence never changes resolution status.
+  if (req.body?.liveCheck!==undefined) {
+    const {outcome,origin}=req.body.liveCheck||{};
+    const bug=req.ownedBug;
+    const practice=bug.page==='/check.html' && bug.source?.fn==='checkout' && bug.source?.property==='price';
+    const expected=practice?'practice':(await db.projects.findById(bug.projectId))?.sdkOrigin;
+    if (!expected || origin!==expected || !['passed','failed','inconclusive'].includes(outcome) ||
+        Object.keys(patch).length) return res.sendStatus(400);
+    patch.liveCheck={outcome,origin,checkedAt:new Date().toISOString()};
+  }
   if (patch.verificationNotes!==undefined && typeof patch.verificationNotes!=='string') return res.sendStatus(400);
   if (patch.status!==undefined) {
     if (!['unresolved','in_progress','resolved','verified'].includes(patch.status)) return res.sendStatus(400);
