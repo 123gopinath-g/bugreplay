@@ -144,6 +144,17 @@ const db = {
       if (mode === 'mongo') return serializeDoc(await Project.findById(id).catch(() => null));
       return localStore.data.projects.find((p) => p.id === id) || null;
     },
+    async saveTeam(id,version,team) {
+      if(mode==='mongo'){
+        const guard=version?{teamVersion:version}:{teamVersion:{$exists:false}};
+        return !!await Project.findOneAndUpdate({_id:id,...guard},{$set:{team},$inc:{teamVersion:1}});
+      }
+      const project=localStore.data.projects.find(p=>p.id===id);
+      if(!project || (project.teamVersion||0)!==version)return false;
+      Object.assign(project,{team,teamVersion:version+1});
+      localStore.save();
+      return true;
+    },
     async setImpact(id,ownerId,fp,rule) {
       if(!/^cls_[a-f0-9]{10}$/.test(fp))throw Error('Invalid cluster');
       const path='impactRules.'+fp;
@@ -198,6 +209,30 @@ const db = {
   },
 
   bugs: {
+    async setTeamStatus(id,previous,patch){
+      if(mode==='mongo')return !!await BugReport.findOneAndUpdate({_id:id,status:previous},{$set:patch});
+      const bug=localStore.data.bugs.find(b=>b.id===id);
+      if(!bug || bug.status!==previous)return false;
+      return this.update(id,patch);
+    },
+    async comment(id,projectId,entry){
+      if(mode==='mongo')return !!await BugReport.findOneAndUpdate({_id:id,projectId,'comments.99':{$exists:false}},
+        {$push:{comments:entry}});
+      const bug=localStore.data.bugs.find(b=>b.projectId===projectId && b.id===id);
+      if(!bug || bug.comments?.length>=100)return false;
+      (bug.comments ||= []).push(entry);
+      bug.updatedAt=entry.at;
+      localStore.save();
+      return true;
+    },
+    async unassign(projectId,assignedTo){
+      if(mode==='mongo')return BugReport.updateMany({projectId,assignedTo},{$unset:{assignedTo:1}});
+      for(const bug of localStore.data.bugs)if(bug.projectId===projectId && bug.assignedTo===assignedTo){
+        delete bug.assignedTo;
+        bug.updatedAt=new Date().toISOString();
+      }
+      localStore.save();
+    },
     async findAll(filter = {}) {
       if (mode === 'mongo') {
         const q = {};

@@ -1,3 +1,4 @@
+import Team from './components/Team';
 import Overview from './components/Overview';
 import '@fontsource-variable/plus-jakarta-sans/index.css';
 import './studio.css';
@@ -5,6 +6,7 @@ import './aurora.css';
 import {listen} from './feedback';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import {
+  Users,
   TerminalSquare,
   LayoutDashboard,
   Layers,
@@ -46,7 +48,8 @@ export default function App() {
 function Dashboard() {
   const { user, loading: authLoading, logout } = useAuth();
   const [theme, setTheme] = useState(() => localStorage.getItem('bugreplay_theme') || 'dark');
-  const [view, setView] = useState('dashboard'); // dashboard | clusters | sandbox | sdk | settings | detail
+  const [invite,setInvite]=useState(()=>window.location.hash.match(/^#join=([a-f0-9]{24})\.([a-f0-9]{64})$/));
+  const [view, setView] = useState(invite?'team':'dashboard'); // dashboard | clusters | sandbox | sdk | settings | detail
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [projects, setProjects] = useState([]);
@@ -187,6 +190,7 @@ function Dashboard() {
     { id: 'clusters', label: 'Clusters', icon: Layers, badge: stats.clusters },
     { id: 'sandbox', label: 'Live Sandbox', icon: Radio },
     { id: 'sdk', label: 'SDK & Extension', icon: Chrome },
+    { id: 'team', label: 'Team', icon: Users },
     { id: 'settings', label: 'Plans & Settings', icon: Settings },
   ];
 
@@ -203,7 +207,7 @@ function Dashboard() {
       <nav className="mobileBar" aria-label="Workspace tabs">
         {navItems.map(({id,label,icon:Icon},i)=><button key={id} aria-label={label} aria-current={id===(view==='detail'?'dashboard':view)?'page':undefined}
           onClick={()=>{setView(id);setSidebarOpen(false);window.scrollTo(0,0);}}>
-          <Icon size={20}/>{['Overview','Clusters','Capture','SDK','Settings'][i]}</button>)}
+          <Icon size={20}/>{['Overview','Clusters','Capture','SDK','Team','Settings'][i]}</button>)}
       </nav>
       {/* Sidebar */}
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
@@ -290,22 +294,22 @@ function Dashboard() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <FolderKanban size={16} color="var(--text-muted)" />
               <span style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {activeProject?.name || 'Workspace'}
+                {view==='team'?'Team workspace':activeProject?.name || 'Workspace'}
               </span>
-              {activeProject && (
+              {view!=='team' && activeProject && (
                 <span className="badge badge-neutral mono env">{activeProject.environment}</span>
               )}
             </div>
           </div>
 
           <div className="topbar-right">
-            <button
+            {view!=='team' && <button
               type="button"
               className="btn btn-primary capture" aria-label="Capture bug"
               onClick={() => setView('sandbox')}
             >
               <Plus size={16} /> Capture bug
-            </button>
+            </button>}
             <button
               type="button"
               className="btn btn-icon"
@@ -318,6 +322,10 @@ function Dashboard() {
         </header>
 
         <main className="page-content">
+          {view==='team' && <Team user={user} initial={activeProjectId} open={openBugDetail} invite={invite} clearInvite={()=>{
+            setInvite(null);
+            window.history.replaceState(null,'',window.location.pathname+window.location.search);
+          }}/>}
           {view === 'dashboard' && <Overview clusters={clusters} syncState={syncState} key={activeProjectId} user={user} project={activeProject} bugs={bugs} stats={stats}
             open={openBugDetail} menu={()=>setSidebarOpen(true)} create={()=>setShowNewProject(true)} refresh={loadBugsAndClusters} notify={notify} go={setView} />}
 

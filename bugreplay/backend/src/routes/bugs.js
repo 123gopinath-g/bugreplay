@@ -10,7 +10,7 @@ const { createGitHubIssue, formatBugAsGitHubMarkdown } = require('../utils/githu
 const {recent,validRule}=require('../utils/impact');
 const {reserve} = require('../plans');
 const router = express.Router();
-function publicReport({sessionDigest: omitted,...bug}){
+function publicReport({sessionDigest: omitted,comments,...bug}){
   return {...bug,fingerprint:currentFingerprint(bug)};
 }
 function cleanClicks(events){
@@ -284,8 +284,11 @@ router.patch('/:id', async (req, res) => {
   if (patch.status!==undefined) {
     if (!['unresolved','in_progress','resolved','verified'].includes(patch.status)) return res.sendStatus(400);
     if (['resolved','verified'].includes(patch.status)) {
-      if (!['resolved','verified'].includes(req.ownedBug.status)) patch.closedAt=new Date().toISOString();
-    } else patch.closedAt=null;
+      if (!['resolved','verified'].includes(req.ownedBug.status)) {
+        patch.closedAt=new Date().toISOString();
+        patch.resolvedBy={id:req.user.id,name:req.user.name};
+      }
+    } else {patch.closedAt=null;patch.resolvedBy=null;}
   }
   const updated = await db.bugs.update(req.ownedBug.id, patch);
   if (!updated) return res.status(404).json({ error: 'Bug report not found.' });

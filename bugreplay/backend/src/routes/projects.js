@@ -8,7 +8,7 @@ const router = express.Router();
 router.get('/', requireAuth, async (req, res) => {
   const projects = (await db.projects.findAll()).filter(p => p.ownerId === req.user.id);
   const bugs = await db.bugs.findAll();
-  const enriched = projects.map((p) => {
+  const enriched = projects.map(({team,teamVersion,...p}) => {
     const pBugs = bugs.filter((b) => b.projectId === p.id);
     const resolved = pBugs.filter((b) => b.status === 'resolved' || b.status === 'verified').length;
     return {

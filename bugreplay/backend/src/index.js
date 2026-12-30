@@ -55,6 +55,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/auth',require('./routes/account'));
 app.use('/api/alerts',require('./push').router);
 app.use('/api/autofix',require('./autofix').router);
+app.use('/api/team',require('./routes/team'));
 app.use('/api/projects', projectRoutes);
 app.use('/api/bugs', bugRoutes);
 app.use('/api/settings', settingsRoutes);
