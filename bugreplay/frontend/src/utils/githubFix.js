@@ -91,7 +91,8 @@ export async function publishGitHub(plan,token){
     throw Error('Invalid destination. Preview again.');
   const json=plan.kind==='json';
   const numeric=plan.kind==='number';
-  const title=numeric?'Return a numeric constant without calling it':json?'Handle malformed JSON in a browser function':'Guard a property read when data is missing';
+  const parameter=plan.kind==='parameter';
+  const title=parameter?'Correct a misspelled function parameter reference':numeric?'Return a numeric constant without calling it':json?'Handle malformed JSON in a browser function':'Guard a property read when data is missing';
   const changed=await api('/git/trees',{base_tree:tree,tree:[{path,mode,type:'blob',content:fixed}]});
   const commit=await api('/git/commits',{tree:sha(changed.sha),parents:[head],message:title});
   const ref='refs/heads/'+branch;
@@ -103,7 +104,8 @@ export async function publishGitHub(plan,token){
   }
   try{
     const pr=await api('/pulls',{head:branch,base,title,
-      body:numeric?'The source declares a local numeric constant. This removes the empty call and returns its value directly. Both return statements were checked structurally. No application code was run. Verify that the caller expects this number and test the calculation before merging.':
+      body:parameter?'The return statement now uses an existing parameter with a similar spelling. Only one identifier changed. No default value was added. Check that this parameter was intended and test normal and zero inputs before merging. The application was not run.':
+        numeric?'The source declares a local numeric constant. This removes the empty call and returns its value directly. Both return statements were checked structurally. No application code was run. Verify that the caller expects this number and test the calculation before merging.':
       (json?'Catches a JSON syntax error, alerts the user and returns undefined. Check the caller stops safely. Test malformed and valid JSON before merging. The data source still needs review.':
         'Adds an early return and a browser alert for missing data. Review the caller and test missing, zero and valid values before merging.')+
         '\n\n### Sample checks passed ('+checks.total+'/'+checks.total+')'+
