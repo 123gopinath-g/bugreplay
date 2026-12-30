@@ -44,6 +44,7 @@ const bugReportSchema = new mongoose.Schema(
     sessionDigest: String,
     closedAt: Date,
     regressionOf: String,
+    liveCheck: {outcome:String, checkedAt:Date, origin:String},
     fingerprint: { type: String, index: true },
     environment: {
       browser: String,

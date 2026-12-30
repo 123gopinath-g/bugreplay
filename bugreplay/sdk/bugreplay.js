@@ -210,5 +210,25 @@
       return response;
     };
   }
-  w.BugReplay = {init,setConsent,report,checkConnection};
+  // Dedicated test pages opt in explicitly. No visitor instrumentation or API key required.
+  function registerFixCheck(dashboard,key,run){
+    if(w.parent===w || w.location.hash!=='#bugreplay-retest' || typeof run!=='function' ||
+       typeof dashboard!=='string' || !/^https?:\/\//.test(dashboard) || new URL(dashboard).origin!==dashboard ||
+       typeof key!=='string' || !/^(?:cls_[a-f0-9]{10}|practice-checkout)$/.test(key))return;
+    async function receive(event){
+      const data=event.data;
+      if(event.source!==w.parent || event.origin!==dashboard || data?.type!=='br:check' || data.key!==key ||
+         typeof data.id!=='string' || !/^[a-f0-9-]{36}$/.test(data.id))return;
+      w.removeEventListener('message',receive);
+      let outcome='inconclusive';
+      try{
+        const result=await run();
+        if(result===true)outcome='passed';
+        if(result===false)outcome='failed';
+      }catch{outcome='failed';}
+      w.parent.postMessage({type:'br:result',key,id:data.id,outcome},dashboard);
+    }
+    w.addEventListener('message',receive);
+  }
+  w.BugReplay = {init,setConsent,report,checkConnection,registerFixCheck};
 })(window);

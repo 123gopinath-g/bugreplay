@@ -24,7 +24,7 @@ const consent=document.querySelector('#consent'),buy=document.querySelector('#bu
 const result=document.querySelector('#result'),log=document.querySelector('#log');
 let key='';
 try{key=decodeURIComponent(location.hash.slice(1));}catch{}
-history.replaceState(null,'',location.pathname);
+if(location.hash==='#bugreplay-retest')key='';else history.replaceState(null,'',location.pathname);
 const original=window.fetch.bind(window);
 let total=0,pending=0,saved=0;
 function update(){
@@ -81,4 +81,8 @@ function checkout(){
   return product.price;
 }
 buy.onclick=checkout;
+if(location.hash==='#bugreplay-retest' && window.BugReplay){
+  // Exercise the deployed checkout with its intentionally missing product.
+  BugReplay.registerFixCheck(location.origin,'practice-checkout',()=>checkout()===undefined);
+}
 </script></html>

@@ -1,5 +1,6 @@
 const AutoFix = React.lazy(() => import('./AutoFix'));
 import React, { useState } from 'react';
+import LiveCheck from './LiveCheck';
 import {
   ArrowLeft,
   Sparkles,
@@ -22,7 +23,7 @@ import GitHubIssueModal from './GitHubIssueModal';
 import { bugApi } from '../api/client';
 import { formatRelativeTime } from '../utils/captureSdk';
 
-export default function BugDetailView({ previous, openPrevious, autoPlay, bug, defaultRepo, onBack, onUpdated, onDeleted, notify }) {
+export default function BugDetailView({ checkOrigin, reports, previous, openPrevious, autoPlay, bug, defaultRepo, onBack, onUpdated, onDeleted, notify }) {
   const [currentMs, setCurrentMs] = useState(0);
   const [inspectorTab, setInspectorTab] = useState('console');
   const [analyzing, setAnalyzing] = useState(false);
@@ -405,6 +406,7 @@ export default function BugDetailView({ previous, openPrevious, autoPlay, bug, d
           </div>
 
           <React.Suspense fallback={null}><AutoFix key={bug.id} bug={bug} defaultRepo={defaultRepo}/></React.Suspense>
+          <LiveCheck bug={bug} origin={checkOrigin} reports={reports} open={openPrevious} onUpdated={onUpdated}/>
           {/* Verify Fix */}
           <div className="card card-pad">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
