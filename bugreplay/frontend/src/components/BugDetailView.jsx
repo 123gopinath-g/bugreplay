@@ -136,6 +136,7 @@ export default function BugDetailView({ checkOrigin, reports, previous, openPrev
       </div>
 
       {bug.regressionOf && <RegressionHistory previous={previous} open={openPrevious}/>}
+      {bug.resolvedBy && <p>Resolved by <strong>{bug.resolvedBy.name}</strong> · {new Date(bug.closedAt).toLocaleString()}</p>}
       {/* Header Card */}
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
