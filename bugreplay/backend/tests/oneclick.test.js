@@ -159,6 +159,22 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   example=example.replace('discountExample(discountAmount)','discountExample()');
   assert.equal((await reply((await propose(unknown.id)).ticket,'yes')).status,'review');
   assert.equal(writes.length,16);
+  file='examples/notification-orders.js';
+  example=fs.readFileSync(path.join(__dirname,'../../',file),'utf8');
+  const httpReport={consentGranted:true,title:'GET HTTP 500',errorMessage:'GET HTTP 500',
+    source:{file:'notification-orders.js',fn:'ordersExample',line:3,column:26},severity:'medium',
+    failedRequest:{method:'GET',url:'/orders',status:500}};
+  const {bug:orders}=await call('bugs/ingest','','POST',httpReport,201,project.apiKey);
+  const httpOffer=await propose(orders.id);
+  assert.ok(httpOffer.ticket);
+  assert.equal(writes.length,16);
+  assert.equal((await reply(httpOffer.ticket,'yes')).status,'opened');
+  assert.match(writes[16].body.tree[0].content,/if \(!response\.ok\)/);
+  assert.match(writes[19].body.title,/HTTP response/);
+  const {bug:mismatch}=await call('bugs/ingest','','POST',httpReport,201,project.apiKey);
+  example=example.replace('/orders','/invoices');
+  assert.equal((await reply((await propose(mismatch.id)).ticket,'yes')).status,'review');
+  assert.equal(writes.length,20);
   const last=await ingest('low');
   const stale=await propose(last);
   await post('disable');
@@ -169,7 +185,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   await reply(unsub.ticket,'yes',403);
   await post('disconnect');
   assert.equal((await post('status')).login,undefined);
-  assert.equal(writes.length,16);
+  assert.equal(writes.length,20);
 });
 
 test('worker buttons approve explicitly and ordinary taps only navigate',async()=>{

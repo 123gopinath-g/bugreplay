@@ -181,6 +181,19 @@
     w.fetch = async function(input,init) {
       if (!active) return send(input,init);
       const current = generation, start = Date.now();
+      // Capture only the immediate named caller of a direct, approved public GET.
+      // Do not send the stack, source text, query string or any response body.
+      let source;
+      if (typeof input==='string' && init===undefined && config.routes.has(input)) {
+        try {
+          const frames=String(new Error().stack||'').split('\n');
+          const caller=frames[frames[0].includes('@')?1:2]||'';
+          const m=caller.match(/^\s*(?:at\s+)?(?:async\s+)?([\w$]+)(?:\s+\(|@)(https?:\/\/[^\s]+):(\d+):(\d+)\)?$/);
+          if(m && id(m[1]) && fileName(m[2])) {
+            source={fn:m[1],file:fileName(m[2]),line:Number(m[3]),column:Number(m[4])};
+          }
+        } catch { /* Caller metadata is optional. */ }
+      }
       const response = await send(input,init);
       if (current === generation && response.status >= 400) {
         try {
@@ -189,6 +202,7 @@
             const verb = String(init?.method || input?.method || 'GET').toUpperCase();
             const method = ['GET','POST','PUT','DELETE','PATCH','HEAD'].includes(verb) ? verb : 'OTHER';
             void report({title:method+' HTTP '+response.status,severity:response.status>=500?'high':'medium',
+              source:method==='GET' && url.origin===w.location.origin && !response.redirected ? source : undefined,
               failedRequest:{method,url:url.origin===w.location.origin&&config.routes.has(url.pathname)?url.pathname:'[redacted]',status:response.status,durationMs:Date.now()-start,timestampMs:Date.now()-started}});
           }
         } catch { /* Diagnostics must never break the host request. */ }

@@ -1,6 +1,10 @@
 import React from 'react';
 
 export default function GuardResults({checks}) {
+  if(checks.kind==='http')return <div role="status">
+    <strong>{checks.total}/{checks.total} simulated HTTP checks passed</strong>
+    <p>200 and 201 still read JSON. 400, 404, 429, 500 and 503 stop before parsing. Check that the caller handles undefined and does not need an error body. Network rejections and invalid JSON on success are unchanged.</p>
+  </div>;
   if(checks.kind==='parameter')return <div role="status">
     <strong>2/2 structural checks passed</strong>
     <p>Only the misspelled reference changed. The calculation uses an existing parameter. Verify the intended input and test the result, including zero.</p>
