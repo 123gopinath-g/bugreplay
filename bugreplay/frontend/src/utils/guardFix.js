@@ -155,6 +155,39 @@ function httpPatch({program,fn,code,line,bug,module,text,start,end}){
   return {...patch,checks:checkGuard(patch)};
 }
 
+// Only a direct indexed read. Insert optional chaining at the existing operators,
+// preserving the index and reading the item once, even if it has a getter.
+function arrayPatch({fn,stmt,code,module,text,start,end,s}){
+  const expr=stmt.argument;
+  const item=expr.object;
+  const obj=item.object.name;
+  const idx=item.property;
+  const params=fn.params.map(p=>p.name);
+  const body=fn.body.body.filter(n=>!n.directive);
+  const declaration=body[0];
+  const local=body.length===2 && declaration.kind==='const' && declaration.declarations.length===1 &&
+    declaration.declarations[0].id.type==='Identifier' && declaration.declarations[0].id.name===obj &&
+    declaration.declarations[0].init?.type==='ArrayExpression';
+  if(expr.optional || expr.computed || expr.property.type!=='Identifier' || expr.property.name!==s.property ||
+     !identifier.test(s.property) || item.optional || !item.computed || item.object.type!=='Identifier' ||
+     !identifier.test(obj) || (s.variable && s.variable!==obj) || s.bindingHint ||
+     fn.params.some(p=>p.type!=='Identifier') || new Set(params).size!==params.length ||
+     body.at(-1)!==stmt || !(local || (body.length===1 && params.includes(obj))))throw Error(mismatch);
+  const literal=idx.type==='Literal' && Number.isSafeInteger(idx.value) && idx.value>=0 && idx.value<4294967295;
+  const parameter=idx.type==='Identifier' && identifier.test(idx.name) && idx.name!==obj && params.includes(idx.name);
+  if(!literal && !parameter)throw Error(mismatch);
+  const bracket=code.slice(item.object.end,idx.start);
+  const dot=code.slice(item.end,expr.property.start);
+  if(!/^\s*\[\s*$/.test(bracket) || !/^\s*\.\s*$/.test(dot))throw Error(mismatch);
+  const before=code.slice(stmt.start,stmt.end);
+  const after=code.slice(stmt.start,item.object.end)+bracket.replace('[','?.[')+code.slice(idx.start,item.end)+
+    dot.replace('.','?.')+code.slice(expr.property.start,stmt.end);
+  const updated=code.slice(0,stmt.start)+after+code.slice(stmt.end);
+  read(updated,module);
+  const patch={kind:'array',obj,before,after,fixed:text.slice(0,start)+updated+text.slice(end)};
+  return {...patch,checks:checkGuard(patch,s.property)};
+}
+
 // Only modify a direct return inside one top-level named function.
 // No generated code or identifiers from the report are inserted into the file.
 export function propose(bug,name,text){
@@ -204,6 +237,9 @@ export function propose(bug,name,text){
     read(updated,module);
     const patch={kind:'number',obj:numberName,before,after,fixed:text.slice(0,start)+updated+text.slice(end)};
     return {...patch,checks:checkGuard(patch)};
+  }
+  if(!json && m?.type==='MemberExpression' && m.object.type==='MemberExpression'){
+    return arrayPatch({fn,stmt,code,module,text,start,end,s});
   }
   if(!json&&(m?.type!=='MemberExpression'||m.computed||m.object.type!=='Identifier'||
      m.property.type!=='Identifier'||m.property.name!==s.property||

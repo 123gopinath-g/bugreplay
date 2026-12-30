@@ -93,7 +93,8 @@ export async function publishGitHub(plan,token){
   const numeric=plan.kind==='number';
   const parameter=plan.kind==='parameter';
   const http=plan.kind==='http';
-  const title=http?'Check the HTTP response before reading JSON':parameter?'Correct a misspelled function parameter reference':numeric?'Return a numeric constant without calling it':json?'Handle malformed JSON in a browser function':'Guard a property read when data is missing';
+  const array=plan.kind==='array';
+  const title=array?'Guard a property read on a missing array item':http?'Check the HTTP response before reading JSON':parameter?'Correct a misspelled function parameter reference':numeric?'Return a numeric constant without calling it':json?'Handle malformed JSON in a browser function':'Guard a property read when data is missing';
   const changed=await api('/git/trees',{base_tree:tree,tree:[{path,mode,type:'blob',content:fixed}]});
   const commit=await api('/git/commits',{tree:sha(changed.sha),parents:[head],message:title});
   const ref='refs/heads/'+branch;
@@ -105,7 +106,8 @@ export async function publishGitHub(plan,token){
   }
   try{
     const pr=await api('/pulls',{head:branch,base,title,
-      body:http?'Checks response.ok before parsing a GET response. An unsuccessful response triggers an alert and returns undefined without retrying. Check that callers handle this result and do not need the error body. Network rejections and invalid JSON on successful responses are unchanged. Seven simulated status checks passed. Run the application tests before merging.':
+      body:array?'Optional chaining returns undefined when the collection or indexed item is missing. Check that the caller handles undefined and investigate why the item is missing. Ten simulated checks covered missing inputs and valid values including zero. Run application tests before merging.':
+        http?'Checks response.ok before parsing a GET response. An unsuccessful response triggers an alert and returns undefined without retrying. Check that callers handle this result and do not need the error body. Network rejections and invalid JSON on successful responses are unchanged. Seven simulated status checks passed. Run the application tests before merging.':
         parameter?'The return statement now uses an existing parameter with a similar spelling. Only one identifier changed. No default value was added. Check that this parameter was intended and test normal and zero inputs before merging. The application was not run.':
         numeric?'The source declares a local numeric constant. This removes the empty call and returns its value directly. Both return statements were checked structurally. No application code was run. Verify that the caller expects this number and test the calculation before merging.':
       (json?'Catches a JSON syntax error, alerts the user and returns undefined. Check the caller stops safely. Test malformed and valid JSON before merging. The data source still needs review.':

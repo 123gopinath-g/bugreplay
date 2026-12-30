@@ -175,6 +175,22 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   example=example.replace('/orders','/invoices');
   assert.equal((await reply((await propose(mismatch.id)).ticket,'yes')).status,'review');
   assert.equal(writes.length,20);
+  file='examples/notification-items.js';
+  example=fs.readFileSync(path.join(__dirname,'../../',file),'utf8');
+  const arrayReport={consentGranted:true,title:'TypeError',errorMessage:"TypeError: Cannot read properties of undefined (reading 'price')",
+    source:{file:'notification-items.js',fn:'firstPrice',line:3,column:19,property:'price'},severity:'medium'};
+  const {bug:items}=await call('bugs/ingest','','POST',arrayReport,201,project.apiKey);
+  const arrayOffer=await propose(items.id);
+  assert.ok(arrayOffer.ticket);
+  assert.equal(writes.length,20);
+  assert.equal((await reply(arrayOffer.ticket,'yes')).status,'opened');
+  assert.equal(writes[20].body.tree[0].content,example.replace('items[0].price','items?.[0]?.price'));
+  assert.match(writes[23].body.title,/array/);
+  assert.doesNotMatch(writes[23].body.body,/alert/);
+  const {bug:badIndex}=await call('bugs/ingest','','POST',arrayReport,201,project.apiKey);
+  example=example.replace('items[0]','items[next()]');
+  assert.equal((await reply((await propose(badIndex.id)).ticket,'yes')).status,'review');
+  assert.equal(writes.length,24);
   const last=await ingest('low');
   const stale=await propose(last);
   await post('disable');
@@ -185,7 +201,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   await reply(unsub.ticket,'yes',403);
   await post('disconnect');
   assert.equal((await post('status')).login,undefined);
-  assert.equal(writes.length,20);
+  assert.equal(writes.length,24);
 });
 
 test('worker buttons approve explicitly and ordinary taps only navigate',async()=>{

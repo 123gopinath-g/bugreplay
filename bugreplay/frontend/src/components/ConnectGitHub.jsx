@@ -47,7 +47,11 @@ export default function ConnectGitHub({project}){
     try{
       const {bug}=await bugApi.ingestBug({
         consentGranted:true,page:'/notification-practice',severity:'medium',
-        ...(kind==='http'?{
+        ...(kind==='array'?{
+          title:'TypeError',errorMessage:"TypeError: Cannot read properties of undefined (reading 'price')",
+          source:{file:'notification-items.js',fn:'firstPrice',line:3,column:19,property:'price'},
+          description:'Simulated empty item list for notification practice.'
+        }:kind==='http'?{
           title:'GET HTTP 500',errorMessage:'GET HTTP 500',
           failedRequest:{method:'GET',url:'/orders',status:500},
           source:{file:'notification-orders.js',fn:'ordersExample',line:3,column:26},
@@ -82,7 +86,7 @@ export default function ConnectGitHub({project}){
     <p>Project · <strong>{project.name}</strong></p>
     {status?.configured===false?<p>GitHub App setup is pending on this server. Browser alerts still work.</p>:
     status&&<>
-      <p>Yes opens a pull request for supported cases of missing data, malformed JSON, a number called as a function, a misspelled parameter or a failed GET before a JSON read. It never merges. Linked repository names may appear on your lock screen. Enable browser alerts on a private device.</p>
+      <p>Yes opens a pull request for supported cases of missing data, missing array items, malformed JSON, a number called as a function, a misspelled parameter or a failed GET before a JSON read. It never merges. Linked repository names may appear on your lock screen. Enable browser alerts on a private device.</p>
       {status.login&&<p>Connected as <strong>{status.login}</strong>{status.repo&&<> · Enabled for <strong>{status.repo}</strong></>}</p>}
       {status.repo?.toLowerCase()==='123gopinath-g/bugreplay'&&<div>
         <p>Practice on isolated examples. Each alert uses one report and may call Gemini. Choose Yes in the alert to create a real practice PR, then close it without merging.</p>
@@ -92,6 +96,7 @@ export default function ConnectGitHub({project}){
           <button className="btn" disabled={busy} onClick={()=>practice('number')}>Practice numeric coupon</button>
           <button className="btn" disabled={busy} onClick={()=>practice('parameter')}>Practice undefined variable</button>
           <button className="btn" disabled={busy} onClick={()=>practice('http')}>Practice API failure</button>
+          <button className="btn" disabled={busy} onClick={()=>practice('array')}>Practice array access</button>
         </div>
       </div>}
       {!status.repo&&<p>First <a href={status.install} target="_blank" rel="noreferrer">install the GitHub App</a> on your chosen repository. Return here to authorize GitHub and select the repository.</p>}
