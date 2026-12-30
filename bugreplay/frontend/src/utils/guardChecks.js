@@ -68,10 +68,24 @@ function guarded(body, json, input, key) {
   };
 }
 
-export function checkGuard({before,after,obj,kind}, key) {
+export function checkGuard({before,after,obj,kind,replacement}, key) {
   const json = kind === 'json';
   const original = statements(before);
   expect(original.length === 1);
+  if (kind==='parameter') {
+    const next=statements(after);
+    expect(next.length===1 && original[0].type==='ReturnStatement' && next[0].type==='ReturnStatement');
+    const operand=stmt=>{
+      const expr=stmt.argument;
+      if(expr?.type==='BinaryExpression')return [expr.left,expr.right];
+      return [expr];
+    };
+    const old=operand(original[0]);
+    const index=old.findIndex(n=>named(n,obj));
+    expect(index>=0 && replacement!==obj && named(operand(next[0])[index],replacement));
+    expect(after===before.slice(0,old[index].start)+replacement+before.slice(old[index].end));
+    return Object.freeze({kind,total:2});
+  }
   if (kind==='number') {
     const call=original[0].argument;
     const next=statements(after);

@@ -1,6 +1,10 @@
 import React from 'react';
 
 export default function GuardResults({checks}) {
+  if(checks.kind==='parameter')return <div role="status">
+    <strong>2/2 structural checks passed</strong>
+    <p>Only the misspelled reference changed. The calculation uses an existing parameter. Verify the intended input and test the result, including zero.</p>
+  </div>;
   if(checks.kind==='number')return <div role="status">
     <strong>2/2 structural checks passed</strong>
     <p>The original statement calls a numeric constant. The replacement returns the same constant directly. Test the calculation in your app before merging.</p>

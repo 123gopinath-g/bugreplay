@@ -142,6 +142,23 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   example=example.replace('const coupon = 20','const coupon = loadCoupon()');
   assert.equal((await reply((await propose(changed.id)).ticket,'yes')).status,'review');
   assert.equal(writes.length,12);
+  file='examples/notification-discount.js';
+  example=fs.readFileSync(path.join(__dirname,'../../',file),'utf8');
+  const typoReport={
+    consentGranted:true,title:'ReferenceError',errorMessage:'ReferenceError: discountAmuont is not defined',
+    source:{file:'notification-discount.js',fn:'discountExample',line:3,column:16},severity:'medium'
+  };
+  const {bug:typo}=await call('bugs/ingest','','POST',typoReport,201,project.apiKey);
+  const typoOffer=await propose(typo.id);
+  assert.equal(writes.length,12);
+  assert.equal((await reply(typoOffer.ticket,'yes')).status,'opened');
+  assert.equal(writes[12].body.tree[0].content,example.replace('discountAmuont','discountAmount'));
+  assert.match(writes[15].body.title,/misspelled/);
+  assert.doesNotMatch(writes[15].body.body,/alert|undefined/);
+  const {bug:unknown}=await call('bugs/ingest','','POST',typoReport,201,project.apiKey);
+  example=example.replace('discountExample(discountAmount)','discountExample()');
+  assert.equal((await reply((await propose(unknown.id)).ticket,'yes')).status,'review');
+  assert.equal(writes.length,16);
   const last=await ingest('low');
   const stale=await propose(last);
   await post('disable');
@@ -152,7 +169,7 @@ test('GitHub consent, repository ownership, refresh and one-time push approvals'
   await reply(unsub.ticket,'yes',403);
   await post('disconnect');
   assert.equal((await post('status')).login,undefined);
-  assert.equal(writes.length,12);
+  assert.equal(writes.length,16);
 });
 
 test('worker buttons approve explicitly and ordinary taps only navigate',async()=>{

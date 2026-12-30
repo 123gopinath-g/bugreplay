@@ -13,10 +13,59 @@ export function numericCall(bug){
   return name;
 }
 
+export function missingName(bug){
+  const name=/^ReferenceError: ([a-zA-Z_$][\w$]{4,47}) is not defined$/.exec(bug.errorMessage)?.[1];
+  const s=bug.source;
+  if(!name || ['arguments','undefined','Infinity','NaN'].includes(name) || !s || s.property || s.bindingHint || (s.variable && s.variable!==name))return null;
+  return name;
+}
+
+// Only a single case error or adjacent letter swap in an unused parameter.
+// Do not infer a discount, add a default, or search outside this function.
+function typoMatch(a,b){
+  if(a.length!==b.length || a===b)return false;
+  const diff=[];
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])diff.push(i);
+  const [i,j]=diff;
+  if(diff.length===1)return a.toLowerCase()===b.toLowerCase();
+  return diff.length===2 && j===i+1 && /^[a-zA-Z]{2}$/.test(a.slice(i,j+1)) &&
+    a[i]===b[j] && a[j]===b[i];
+}
+
+function parameterEdit(program,fn,stmt,name,code){
+  const refuse=()=>{throw Error('No unambiguous parameter typo found. Check the declaration and caller manually.');};
+  const body=fn.body.body.filter(n=>!n.directive);
+  const params=fn.params.map(p=>p.name);
+  if(body.length!==1 || body[0]!==stmt || fn.async || new Set(params).size!==params.length ||
+     fn.params.some(p=>p.type!=='Identifier'||!identifier.test(p.name)||code.slice(p.start,p.end)!==p.name))refuse();
+  const expr=stmt.argument;
+  const terms=expr?.type==='BinaryExpression' && ['+','-','*','/'].includes(expr.operator)
+    ? [expr.left,expr.right] : [expr];
+  const target=terms.find(t=>t?.type==='Identifier'&&t.name===name);
+  if(!target || code.slice(target.start,target.end)!==name ||
+     terms.some(t=>t!==target && !(t.type==='Literal'&&Number.isFinite(t.value)) &&
+       !(t.type==='Identifier'&&params.includes(t.name))))refuse();
+  const candidates=params.filter(p=>typoMatch(name,p));
+  if(candidates.length!==1 || terms.some(t=>t.name===candidates[0]) ||
+      ['arguments','eval','undefined','Infinity','NaN'].includes(candidates[0]))refuse();
+  // A second occurrence anywhere in this script could be a real binding or import.
+  const pending=[program];
+  while(pending.length){
+    const n=pending.pop();
+    if(n!==target && n.type==='Identifier' && n.name===name)refuse();
+    for(const value of Object.values(n)){
+      if(Array.isArray(value)){
+        for(const child of value)if(child?.type)pending.push(child);
+      }else if(value?.type)pending.push(value);
+    }
+  }
+  return {target,replacement:candidates[0]};
+}
+
 export function target(bug){
   const s=bug.source;
   const error=String(bug.errorMessage||'').match(/Cannot read properties of (?:null|undefined) \(reading ['"]([\w$]+)['"]\)/);
-  if(!s || (!numericCall(bug)&&!isJsonFailure(bug)&&(!error||s.property!==error[1])) || !identifier.test(s.fn||'') ||
+  if(!s || (!missingName(bug)&&!numericCall(bug)&&!isJsonFailure(bug)&&(!error||s.property!==error[1])) || !identifier.test(s.fn||'') ||
     !Number.isSafeInteger(s.line)||s.line<1|| !/^[\w.-]+\.(?:m?js|html?)$/i.test(s.file||'')) return null;
   return s;
 }
@@ -86,6 +135,17 @@ export function propose(bug,name,text){
   const m=stmt?.argument;
   const json=isJsonFailure(bug);
   if(!stmt||stmt.loc.end.line!==line)throw Error(mismatch);
+  const nameError=missingName(bug);
+  if(nameError){
+    const {target:token,replacement}=parameterEdit(program,fn,stmt,nameError,code);
+    const before=code.slice(stmt.start,stmt.end);
+    const after=code.slice(stmt.start,token.start)+replacement+code.slice(token.end,stmt.end);
+    const updated=code.slice(0,stmt.start)+after+code.slice(stmt.end);
+    read(updated,module);
+    const patch={kind:'parameter',obj:nameError,replacement,before,after,
+      fixed:text.slice(0,start)+updated+text.slice(end)};
+    return {...patch,checks:checkGuard(patch)};
+  }
   const numberName=numericCall(bug);
   if(numberName){
     // Verify the actual binding in the selected file, independent of the SDK type hint.
