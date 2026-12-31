@@ -12,6 +12,8 @@ const userSchema = new mongoose.Schema(
     role: { type: String, default: 'developer' },
     plan: { type: String, default: 'free' },
     billing: mongoose.Schema.Types.Mixed,
+    testBilling: mongoose.Schema.Types.Mixed,
+    charges: {type:[mongoose.Schema.Types.Mixed],default:undefined},
   },
   { timestamps: true }
 );

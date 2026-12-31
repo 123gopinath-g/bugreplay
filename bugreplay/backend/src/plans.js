@@ -9,16 +9,23 @@ const plans = [
 const preview = () => !config.production && db.getMode()==='local';
 function usage(user, date = new Date()) {
   const month = date.toISOString().slice(0,7);
-  const billing=user.billing;
+  const gateway=require('./routes/billing');
+  const checkout=gateway.available(user);
+  const test=checkout && gateway.mode()==='test';
+  const raw=test?user.testBilling:user.billing;
+  const billing=raw?.status==='creating' && raw.lockUntil<date.getTime()?null:raw;
+  const charges=(user.charges||[]).filter(c=>c.mode===(test?'test':'live')).slice(0,20)
+    .map(({id,tier,amount,at})=>({id,tier,amount,at}));
   const paid=billing?.until>date.getTime();
-  const current=billing?(paid?billing.tier:'free'):user.plan;
+  const live=user.billing?(user.billing.until>date.getTime()?user.billing.tier:'free'):user.plan;
+  const current=test && paid?billing.tier:live;
   const plan = plans.find(p=>p.id===current) || plans[0];
   const used = user.monthly?.[month] || 0;
   const reset = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth()+1,1));
-  return {plans,plan,month,used,checkout:require('./routes/billing').enabled(),
-    billing:billing?{tier:billing.tier,status:billing.status,stopping:billing.stopping,
+  return {plans,plan,month,used,checkout,test,charges,
+    billing:billing?{until:paid?billing.until:null,tier:billing.tier,status:billing.status,stopping:billing.stopping,
       pending:!['expired','completed','cancelled'].includes(billing.status)||paid,
-      url:billing.status==='created'?billing.url:undefined}:null,remaining:Math.max(0,plan.limit-used),reset,preview:preview()};
+      url:checkout && billing.status==='created'?billing.url:undefined}:null,remaining:Math.max(0,plan.limit-used),reset,preview:preview()};
 }
 async function reserve(id,res) {
   const user = await db.users.findById(id);
