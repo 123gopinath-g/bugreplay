@@ -49,7 +49,9 @@ function Dashboard() {
   const { user, loading: authLoading, logout } = useAuth();
   const [theme, setTheme] = useState(() => localStorage.getItem('bugreplay_theme') || 'dark');
   const [invite,setInvite]=useState(()=>window.location.hash.match(/^#join=([a-f0-9]{24})\.([a-f0-9]{64})$/));
-  const [view, setView] = useState(invite?'team':'dashboard'); // dashboard | clusters | sandbox | sdk | settings | detail
+  const [teamLink]=useState(()=>location.hash.match(/^#team=([a-f0-9]{24})\.([a-f0-9]{24})$/));
+  const [confirmation,setConfirmation]=useState(()=>location.hash.match(/^#alerts=([a-f0-9]{64})$/)?.[1]);
+  const [view, setView] = useState(invite||teamLink?'team':confirmation?'settings':'dashboard'); // dashboard | clusters | sandbox | sdk | settings | detail
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [projects, setProjects] = useState([]);
@@ -322,7 +324,7 @@ function Dashboard() {
         </header>
 
         <main className="page-content">
-          {view==='team' && <Team user={user} initial={activeProjectId} open={openBugDetail} invite={invite} clearInvite={()=>{
+          {view==='team' && <Team user={user} initial={teamLink?.[1]||activeProjectId} linkedBug={teamLink?.[2]} open={openBugDetail} invite={invite} clearInvite={()=>{
             setInvite(null);
             window.history.replaceState(null,'',window.location.pathname+window.location.search);
           }}/>}
@@ -381,7 +383,10 @@ function Dashboard() {
           )}
 
           {view === 'settings' && (
-            <><BrowserAlerts/><ConnectGitHub key={activeProject?.id} project={activeProject}/><SettingsView onReset={loadBugsAndClusters} notify={notify} /></>
+            <><BrowserAlerts confirmation={confirmation} clearConfirmation={()=>{
+              setConfirmation(null);
+              history.replaceState(null,'',location.pathname+location.search);
+            }}/><ConnectGitHub key={activeProject?.id} project={activeProject}/><SettingsView onReset={loadBugsAndClusters} notify={notify} /></>
           )}
         </main>
       </div>

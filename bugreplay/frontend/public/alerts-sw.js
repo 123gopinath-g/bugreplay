@@ -3,6 +3,13 @@ self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('push',event=>{
   const data=event.data?.json()||{};
   const id=/^[a-zA-Z0-9_-]{1,100}$/.test(data.id||'')?data.id:'';
+  if(['assigned','resolved'].includes(data.kind) && /^[a-f0-9]{24}$/.test(data.project) && /^[a-f0-9]{24}$/.test(id)){
+    event.waitUntil(self.registration.showNotification(brand,{
+      body:data.kind==='assigned'?'A bug was assigned to you. Tap to view the team board.':'A bug was resolved. Tap to review.',
+      tag:'team-'+id,data:{team:data.project+'.'+id}
+    }));
+    return;
+  }
   const severity=['high','medium','low'].includes(data.severity)?data.severity:'';
   const ticket=id&&data.ticket;
   const buttons=ticket && typeof Notification!=='undefined' && Notification.maxActions>=2;
@@ -44,7 +51,9 @@ self.addEventListener('notificationclick',event=>{
     return;
   }
   const report=new URL('/',self.location.origin);
-  if(id)report.hash='report='+encodeURIComponent(id);
+  const team=event.notification.data?.team;
+  if(typeof team==='string' && /^[a-f0-9]{24}\.[a-f0-9]{24}$/.test(team))report.hash='team='+team;
+  else if(id)report.hash='report='+encodeURIComponent(id);
   const destination=/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url)?url:report.href;
   event.waitUntil(self.clients.openWindow(destination));
 });

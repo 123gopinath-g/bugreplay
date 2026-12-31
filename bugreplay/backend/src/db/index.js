@@ -70,6 +70,15 @@ const db = {
   getMode: () => mode,
 
   users: {
+    async alertSettings(id,patch,digest){
+      const valid=digest?{alertDigest:digest,alertUntil:{$gt:Date.now()}}:{};
+      if(mode==='mongo')return !!await User.findOneAndUpdate({_id:id,...valid},{$set:patch});
+      const user=localStore.data.users.find(u=>u.id===id);
+      if(!user || (digest && (user.alertDigest!==digest || !(user.alertUntil>Date.now()))))return false;
+      Object.assign(user,patch);
+      localStore.save();
+      return true;
+    },
     async previewPlan(id,plan) {
       if(mode !== 'local' || config.production) throw new Error('Preview unavailable');
       const user=localStore.data.users.find(u=>u.id===id);
