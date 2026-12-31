@@ -1,3 +1,4 @@
+import PolicyLinks from "./PolicyLinks";
 import React, { useState } from 'react';
 import { Bug, ShieldCheck, PlayCircle, Sparkles, TestTube2, Github } from 'lucide-react';
 import Recovery from './Recovery';
@@ -107,6 +108,7 @@ export default function AuthScreen() {
               {submitting ? 'Authenticating...' : mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
           </form>
+          <PolicyLinks />
 
           {mode === 'login' && <button type="button" className="btn btn-ghost" onClick={()=>setMode('forgot')}>Forgot password?</button>}
           {mode === 'login' && import.meta.env.DEV && (

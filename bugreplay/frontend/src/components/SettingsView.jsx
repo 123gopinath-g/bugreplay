@@ -1,3 +1,4 @@
+import PolicyLinks from "./PolicyLinks";
 import {TouchControls} from '../feedback';
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Database, Sparkles, Github, Trash2, RotateCcw } from 'lucide-react';
@@ -33,6 +34,7 @@ export default function SettingsView({ onReset, notify }) {
   return (
     <div>
       <div className="optionsGrid"><Plans/><TouchControls/></div>
+      <PolicyLinks />
       <div className="page-heading">
         <div>
           <h1>Privacy, Security &amp; Integrations</h1>
