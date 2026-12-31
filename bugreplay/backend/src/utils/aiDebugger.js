@@ -9,9 +9,10 @@ const config = require('../config');
  */
 function buildHeuristicDiagnosis(bug) {
   const req = bug.failedRequest;
-  const errText = `${bug.title || ''} ${bug.errorMessage || ''} ${
-    (bug.consoleLogs || []).map((c) => c.message).join(' ')
-  }`.toLowerCase();
+  // Old console entries may belong to an unrelated action.
+  const errText = [bug.title, bug.errorMessage].filter(Boolean).join(' ').toLowerCase();
+  const status = Number(req?.status);
+  const httpError = Number.isInteger(status) && status >= 400 && status <= 599;
 
   const missing=String(bug.errorMessage||'').match(/Cannot read properties of (null|undefined) \(reading ['"]([\w$]+)['"]\)/i);
   const prop=missing?.[2];
@@ -27,24 +28,36 @@ function buildHeuristicDiagnosis(bug) {
   const where = (bug.source?.fn ? ' in '+bug.source.fn+'()' : '') +
     (bug.source?.file ? ' at '+[bug.source.file,bug.source.line,bug.source.column].filter(Boolean).join(':') : '');
   const jsonFailure = message === 'SyntaxError: JSON parsing failed';
-  if (req && Number(req.status) >= 500) {
+  if (httpError && status >= 500) {
     category = 'Backend Server Error (5xx)';
     summary = `${req.method} ${req.url} returned HTTP ${req.status}.`;
     possibleCause = 'The response confirms a failed request. The browser cannot establish the server-side cause.';
     suggestedFix = 'Check server and gateway logs for this method and timestamp. In the client, stop on a failed response and show a failure state.';
     verification = 'Test both a 500 and a successful response. Only the successful request should show success.';
-  } else if (req && (Number(req.status) === 401 || Number(req.status) === 403)) {
-    category = 'Authentication / Authorization';
-    confidence = 'High';
-    summary = `Access denied (${req.status}) while calling ${req.method} ${req.url}. Check JWT expiry and role permissions.`;
-    possibleCause = 'The session token may have expired, been cleared from storage, or lacked the required scope for the requested endpoint.';
-    suggestedFix = '1. Verify Authorization header formatting and refresh expired tokens via an Axios interceptor.\n2. Redirect gracefully to the login screen when refresh fails.';
-  } else if (req && Number(req.status) === 404) {
-    category = 'Missing Endpoint / Resource (404)';
-    confidence = 'High';
-    summary = `Resource not found at ${req.method} ${req.url}. Check route path or ID parameter.`;
-    possibleCause = 'Frontend route path mismatch, stale resource ID cached in state, or missing backend route handler.';
-    suggestedFix = '1. Confirm API base URL and endpoint path match the Express router.\n2. Return a user-friendly empty/not-found state when a record is missing.';
+  } else if (httpError) {
+    const details = {
+      401: ['Authentication required', 'Credentials may be missing, invalid or expired.', 'Check the authentication challenge and credentials sent by the client.'],
+      403: ['Permission denied', 'A permission or access policy may have blocked the request.', 'Compare the requested resource with the user’s permissions and server policy.'],
+      404: ['Missing Endpoint / Resource (404)', 'The route or requested resource may be unavailable.', 'Check the path, resource ID and deployed routes.'],
+      409: ['Request conflict', 'The request may conflict with the current resource state.', 'Read the latest state and reconcile changes before submitting again.'],
+      429: ['Rate limit reached', 'The service may be limiting the request rate or enforcing a quota.', 'Check the quota and Retry-After header. Avoid automatic retries of non-idempotent actions.']
+    };
+    [category,possibleCause,suggestedFix] = details[status] ||
+      ['HTTP client error', 'The server rejected the request. The status alone cannot explain why.', 'Check the request against the API contract and inspect the response locally.'];
+    summary = (req.method || 'Request')+' '+(req.url || '[redacted]')+' returned HTTP '+status+'.';
+    verification = 'Reproduce HTTP '+status+' in a test environment and check the failure message. Verify a successful response still works.';
+  } else if (message === 'RangeError: Maximum call stack size exceeded') {
+    category='Call stack overflow';
+    summary='The call stack reached its limit'+where+'.';
+    possibleCause='A recursive call may lack a stopping condition, or valid input may be nested too deeply.';
+    suggestedFix='Inspect repeated stack frames. Check that each step reduces the remaining work and consider an iterative approach.';
+    verification='Test the base case and a deeply nested input. Check the result and stack depth.';
+  } else if (message === 'RangeError: Invalid array length') {
+    category='Invalid array length';
+    summary='An array length was rejected'+where+'.';
+    possibleCause='A computed length may be negative, fractional or outside the allowed range.';
+    suggestedFix='Validate the length before allocating or resizing an array. Apply an application-specific size limit.';
+    verification='Test zero, a valid positive integer and invalid lengths without allocating large arrays.';
   } else if (missing) {
     category='Null / Undefined Dereference';
     confidence='High';
@@ -70,7 +83,7 @@ function buildHeuristicDiagnosis(bug) {
     verification='Repeat the action with the original input and check the output.';
   } else if (message.includes('is not a function')) {
     const name=message.match(/^(?:TypeError: )?([\w$]+) is not a function$/)?.[1];
-    const numeric=name && bug.source?.bindingHint==='number';
+    const numeric=name && bug.source?.bindingHint==='number' && (!bug.source.variable || bug.source.variable===name);
     category='Non-callable value';
     confidence=name?'High':'Low';
     summary=(name?name+' is not a function':'A non-callable value was invoked')+where+'.';
@@ -86,11 +99,11 @@ function buildHeuristicDiagnosis(bug) {
     suggestedFix='Pass '+(name||'the missing value')+' as a validated argument or import it from its intended source. Avoid guessing a default.';
     verification='Test with a known value and verify the result. Check missing input is handled explicitly.';
   } else if (errText.includes('cors') || errText.includes('network error') || errText.includes('failed to fetch')) {
-    category = 'Network / CORS Failure';
-    confidence = 'High';
-    summary = 'Browser blocked or failed the network request before receiving an HTTP response.';
-    possibleCause = 'Missing Access-Control-Allow-Origin header on the backend, unreachable API server, or TLS/DNS interruption.';
-    suggestedFix = '1. Confirm the backend server is running and CORS_ORIGINS includes the frontend origin.\n2. Implement retry with exponential backoff and offline state messaging.';
+    category = 'Network request failure';
+    summary = 'The browser reported a network failure'+where+'.';
+    possibleCause = 'Connectivity, DNS, TLS or browser policy can interrupt a request. The cause is unconfirmed.';
+    suggestedFix = 'Inspect the browser network panel and console for a specific failure before changing server settings.';
+    verification = 'Test offline and online. Check the failure message and confirm the action is not submitted twice.';
   } else if (errText.includes('hydration') || errText.includes('timeout') || errText.includes('freeze')) {
     category = 'UI Responsiveness / Async Timeout';
     confidence = 'Medium';
@@ -128,7 +141,7 @@ function buildHeuristicDiagnosis(bug) {
   }
 
   const codeHints = [];
-  if (req && Number(req.status) >= 500) {
+  if (httpError) {
     codeHints.push(`// Inside a fetch handler
 if (!response.ok) {
   showError("Request failed");

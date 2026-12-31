@@ -64,6 +64,10 @@ function parameterEdit(program,fn,stmt,name,code){
 
 export function httpFailure(bug){
   const r=bug.failedRequest;
+  for(const text of [bug.title,bug.errorMessage]){
+    const reported=/^([A-Z]+) HTTP (\d{3})$/.exec(text || '');
+    if(reported && (reported[1]!==r?.method || Number(reported[2])!==r?.status))return false;
+  }
   return r?.method==='GET' && Number.isInteger(r.status) && r.status>=400 && r.status<=599 &&
     typeof r.url==='string' && r.url.length<=80 && /^\/[a-z-]+(?:\/[a-z-]+)*$/.test(r.url);
 }
@@ -130,7 +134,8 @@ function httpPatch({program,fn,code,line,bug,module,text,start,end}){
   const binding=declaration?.declarations?.[0];
   const call=binding?.init?.argument;
   const obj=binding?.id?.name;
-  const result=stmt?.argument;
+  const expression=stmt?.argument;
+  const result=expression?.type==='AwaitExpression'?expression.argument:expression;
   const reader=result?.callee;
   if(!fn.async || rest.length || declaration?.kind!=='const' || declaration.declarations.length!==1 ||
      declaration.loc.start.line!==line || declaration.loc.end.line!==line ||
