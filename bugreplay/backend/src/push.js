@@ -91,9 +91,13 @@ router.post('/test',rateLimit({limit:5,windowMs:60000,keyGenerator:req=>req.user
   res.sendStatus(await deliver(d,{test:true})?204:502);
 }));
 
+const notifications=require('./notifications');
+router.use(notifications.router);
+
 const recent=new Map();
 const rank={low:1,medium:2,high:3};
 async function sendAlert(owner,bug,project,returned=false){
+  void notifications.report(owner,bug,returned);
   const key=JSON.stringify([owner,bug.projectId,bug.fingerprint||bug.id]);
   const now=Date.now();
   const prior=recent.get(key);
@@ -129,4 +133,20 @@ async function subscribed(owner,digest){
   const {hash}=require('./autofix/github');
   return (await list(owner)).some(d=>hash(d._id)===digest);
 }
-module.exports={router,sendAlert,validEndpoint,subscribed};
+async function teamAlert(kind,bug,actor){
+  try{
+    const project=await db.projects.findById(bug.projectId);
+    if(!project)return;
+    const recipients=new Set([bug.assignedTo]);
+    if(kind==='resolved')recipients.add(project.ownerId);
+    recipients.delete(actor);
+    const data={kind,project:project.id,id:bug.id};
+    for(const id of recipients){
+      if(!id || (id!==project.ownerId && !project.team?.members?.includes(id)))continue;
+      const user=await db.users.findById(id);
+      if(user?.emailAlerts)void notifications.team(user,data);
+      if(user?.teamPush)await Promise.all((await list(id)).map(device=>deliver(device,data)));
+    }
+  }catch{console.warn('Team alert delivery unavailable.');}
+}
+module.exports={router,sendAlert,validEndpoint,subscribed,teamAlert};

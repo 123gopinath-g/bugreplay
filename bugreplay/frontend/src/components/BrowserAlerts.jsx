@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import NotificationSettings from './NotificationSettings';
 import {Bell} from 'lucide-react';
 import {api} from '../api/client';
 
@@ -17,7 +18,7 @@ export async function disableAlerts(){
   if(results.every(r=>r.status==='rejected')) throw Error('Unable to disconnect');
 }
 
-export default function BrowserAlerts(){
+export default function BrowserAlerts({confirmation,clearConfirmation}){
   const [enabled,setEnabled]=useState(false);
   const [busy,setBusy]=useState(true);
   const [note,setNote]=useState('');
@@ -68,8 +69,10 @@ export default function BrowserAlerts(){
       setNote(err.response?.data?.error || 'Could not update alerts. Check site permissions and try again.');
     }finally{setBusy(false);}
   }
-  return <section className="card card-pad" style={{marginBottom:20}}>
-    <h2 style={{display:'flex',gap:10,alignItems:'center',fontSize:18,margin:0}}><Bell size={20}/>Browser alerts</h2>
+  return <>
+    <NotificationSettings enabled={enabled} confirmation={confirmation} clearConfirmation={clearConfirmation}/>
+    <section className="card card-pad" style={{marginBottom:20}}>
+    <h2 style={{display:'flex',gap:10,alignItems:'center',fontSize:18,margin:0}}><Bell size={20}/>Browser alerts · this device</h2>
     <p style={{color:'var(--text-secondary)'}}>Get notified on this device when an SDK report arrives in any of your projects, even with the dashboard tab closed. Matching errors are grouped for five minutes.</p>
     {supported?<div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
       <button className={enabled?'btn':'btn btn-primary'} disabled={busy} onClick={()=>change(enabled?'off':'on')}>
@@ -78,5 +81,5 @@ export default function BrowserAlerts(){
       {enabled&&<button className="btn" disabled={busy} onClick={()=>change('test')}>Send test</button>}
     </div>:<p>Open the HTTPS dashboard in a browser that supports Web Push.</p>}
     <div role="status" style={{marginTop:8}}>{note}</div>
-  </section>;
+  </section></>;
 }

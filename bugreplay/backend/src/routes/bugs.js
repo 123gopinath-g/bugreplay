@@ -291,6 +291,8 @@ router.patch('/:id', async (req, res) => {
     } else {patch.closedAt=null;patch.resolvedBy=null;}
   }
   const updated = await db.bugs.update(req.ownedBug.id, patch);
+  if(updated && patch.resolvedBy && updated.assignedTo)
+    void require('../push').teamAlert('resolved',updated,req.user.id);
   if (!updated) return res.status(404).json({ error: 'Bug report not found.' });
   return res.json({ bug: publicReport(updated) });
 });

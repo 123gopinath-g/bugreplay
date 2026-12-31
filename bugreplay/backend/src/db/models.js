@@ -5,6 +5,7 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
     monthly: {type: Object, default: {}},
+    emailAlerts:Boolean, teamPush:Boolean, alertDigest:String, alertUntil:Number,
     resetDigest: String, resetUntil: Number, lastReset: Number,
     version: {type:Number,default:0},
     passwordHash: { type: String, required: true },

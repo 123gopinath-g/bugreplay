@@ -102,12 +102,17 @@ router.post('/:project/bugs/:bug',rateLimit({windowMs:60000,limit:60,keyGenerato
   }else if(action==='assign'){
     if(req.teamRole!=='owner')return res.sendStatus(403);
     if(value!==null && (!valid(value)||!role(p,value)))return res.sendStatus(400);
-    await db.bugs.update(bug.id,{assignedTo:value});
+    if(value!==bug.assignedTo){
+      const saved=await db.bugs.update(bug.id,{assignedTo:value});
+      if(saved && value)void require('../push').teamAlert('assigned',saved,user.id);
+    }
   }else if(action==='status'){
     if(!['unresolved','in_progress','resolved'].includes(value))return res.sendStatus(400);
     if(bug.status==='verified')return res.status(409).json({error:'Only the owner can reopen a verified report.'});
-    if(value!==bug.status && !await db.bugs.setTeamStatus(bug.id,bug.status,{status:value,
+    const changed=value!==bug.status;
+    if(changed && !await db.bugs.setTeamStatus(bug.id,bug.status,{status:value,
       closedAt:value==='resolved'?new Date().toISOString():null,resolvedBy:value==='resolved'?person(user):null}))return conflict(res);
+    if(changed && value==='resolved')void require('../push').teamAlert('resolved',bug,user.id);
   }else return res.sendStatus(400);
   res.json({saved:true});
 }));
