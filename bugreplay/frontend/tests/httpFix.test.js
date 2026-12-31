@@ -72,3 +72,27 @@ test('SDK captures only a public GET caller and its report matches actual JS and
   await run(sample);
   assert.equal(reports.length,4);
 });
+
+test('awaited JSON patch preserves valid results and propagates parse failures',async()=>{
+  const code=sample.replace('return response','return await response');
+  const patch=fix(code);
+  assert.match(patch.fixed,/return await response\.json\(\)/);
+  let reads=0;
+  const response={ok:false,json:async()=>{reads++;return false;}};
+  const run=vm.runInNewContext(patch.fixed+';ordersExample',{fetch:async()=>response,window:{alert(){}}});
+  assert.equal(await run(),undefined);
+  assert.equal(reads,0);
+  response.ok=true;
+  assert.equal(await run(),false);
+  assert.equal(reads,1);
+  response.json=async()=>{throw new SyntaxError('bad body');};
+  await assert.rejects(run(),/bad body/);
+  assert.throws(()=>checkGuard({...patch,after:patch.after.replace('await ','')}));
+  assert.throws(()=>fix(code.replace('await response.json()', 'await other.json()')));
+});
+
+test('stale HTTP status or method cannot generate an unrelated patch',()=>{
+  for(const errorMessage of ['POST HTTP 500','GET HTTP 404']){
+    assert.equal(target({...bug,errorMessage}),null);
+  }
+});

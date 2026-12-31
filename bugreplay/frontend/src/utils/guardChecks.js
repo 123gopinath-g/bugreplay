@@ -6,8 +6,8 @@ function expect(value) {
   if (!value) throw Error('Guard checks failed. Review this change manually.');
 }
 
-function statements(text) {
-  return parse(text, {ecmaVersion:'latest', allowReturnOutsideFunction:true}).body;
+function statements(text, allowAwaitOutsideFunction=false) {
+  return parse(text, {ecmaVersion:'latest', allowReturnOutsideFunction:true, allowAwaitOutsideFunction}).body;
 }
 
 const named = (node, name) => node?.type === 'Identifier' && node.name === name;
@@ -70,7 +70,7 @@ function guarded(body, json, input, key) {
 
 export function checkGuard({before,after,obj,kind,replacement}, key) {
   const json = kind === 'json';
-  const original = statements(before);
+  const original = statements(before,kind==='http');
   expect(original.length === 1);
   if (kind==='array') {
     const next=statements(after);
@@ -102,9 +102,14 @@ export function checkGuard({before,after,obj,kind,replacement}, key) {
     return Object.freeze({kind,total:10});
   }
   if (kind==='http') {
-    const read=stmt=>stmt?.type==='ReturnStatement' && stmt.argument?.type==='CallExpression' &&
-      !stmt.argument.optional && !stmt.argument.arguments.length && method(stmt.argument.callee,obj,'json');
-    const body=statements(after);
+    const awaited=original[0].argument?.type==='AwaitExpression';
+    const read=stmt=>{
+      const arg=stmt?.argument;
+      const call=awaited && arg?.type==='AwaitExpression'?arg.argument:arg;
+      return stmt?.type==='ReturnStatement' && (arg?.type==='AwaitExpression')===awaited &&
+        call?.type==='CallExpression' && !call.optional && !call.arguments.length && method(call.callee,obj,'json');
+    };
+    const body=statements(after,true);
     const guard=body[0];
     expect(read(original[0]) && body.length===2 && read(body[1]) && guard.type==='IfStatement' &&
       !guard.alternate && guard.test.type==='UnaryExpression' && guard.test.operator==='!' &&

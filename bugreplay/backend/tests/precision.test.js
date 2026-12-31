@@ -43,3 +43,40 @@ test('model guesses cannot replace GET evidence, server uncertainty or example c
   assert.equal(d.geminiNote,'Check logs');
   assert.ok(d.verification);
 });
+
+test('HTTP evidence wins over unrelated console history and distinguishes client errors',()=>{
+  for(const [status,pattern] of [[400,/client/i],[401,/authentication/i],[403,/permission/i],
+    [404,/missing/i],[409,/conflict/i],[422,/client/i],[429,/rate limit/i],[503,/server/i]]){
+    const d=diagnose({failedRequest:{method:'GET',url:'/orders',status},
+      consoleLogs:[{message:'ReferenceError: unrelated is not defined'}]});
+    assert.match(d.category,pattern,String(status));
+    assert.ok(d.summary.includes(String(status)));
+    assert.ok(d.verification);
+    assert.doesNotMatch(d.summary+d.suggestedFix,/JWT|Axios|Express router/);
+  }
+});
+
+test('SDK range errors, network errors and unrelated logs do not imply a server cause',()=>{
+  for(const [message,pattern] of [
+    ['RangeError: Maximum call stack size exceeded',/stack/i],
+    ['RangeError: Invalid array length',/array length/i],
+    ['TypeError: Failed to fetch',/network/i],
+    ['TypeError',/runtime/i]
+  ]){
+    const d=diagnose({errorMessage:message,consoleLogs:[{message:'ReferenceError in another script'}]});
+    assert.match(d.category,pattern,message);
+    if(message.includes('fetch')) assert.notEqual(d.confidence,'High');
+  }
+});
+
+test('model output cannot replace observed HTTP failures with invented code',async t=>{
+  const old=config.geminiApiKey;
+  config.geminiApiKey='mock';
+  t.after(()=>{config.geminiApiKey=old;});
+  const text=JSON.stringify({summary:'POST failed',possibleCause:'bad token',suggestedFix:'Inspect logs',codeSnippet:'retry()'});
+  t.mock.method(axios,'post',async()=>({data:{candidates:[{content:{parts:[{text}]}}]}}));
+  const d=await analyzeBugWithAI({failedRequest:{method:'GET',url:'/orders',status:429}});
+  assert.match(d.summary,/GET.*429/);
+  assert.doesNotMatch(d.codeSnippet,/retry/);
+  assert.equal(d.geminiNote,'Inspect logs');
+});
